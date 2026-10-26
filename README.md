@@ -1,4 +1,6 @@
-# runsim
+# RunSim
+[![PyPI Latest Release](https://img.shields.io/pypi/v/runsim.svg)](https://pypi.org/project/runsim/)
+
 
 > **Note:** This package is under active development. APIs and CLI interfaces may change.
 
