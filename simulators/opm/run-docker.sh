@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
 #
-# run-docker.sh -- Run OPM Flow simulations via Docker
+# run-docker.sh -- Run OPM Flow simulations in a container (Podman or Docker)
 #
 # Usage:
 #   ./simulators/opm/run-docker.sh                     # Run all bundled test cases
 #   ./simulators/opm/run-docker.sh /path/to/DECK.DATA  # Run a custom deck file
+#
+# Environment:
+#   RUNSIM_CONTAINER_ENGINE   force `podman` or `docker`
+#   RUNSIM_OPM_IMAGE          override the image
 #
 set -uo pipefail
 
 source "$(cd "$(dirname "$0")/.." && pwd)/common.sh"
 
 # ── Configuration ──────────────────────────────────────────────────────
-OPM_IMAGE="openporousmedia/opmreleases:latest"
+OPM_IMAGE="${RUNSIM_OPM_IMAGE:-docker.io/openporousmedia/opmreleases:latest}"
 DATA_ZIP="${PROJECT_ROOT}/opm-repos/opm-data-master.zip"
 DATA_DIR="${PROJECT_ROOT}/opm-repos/opm-data-master"
 OUTPUT_BASE="${PROJECT_ROOT}/output"
@@ -28,12 +32,14 @@ run_flow() {
     info "  Output: ${output_dir}"
 
     local start=$SECONDS
-    if docker run --rm \
-        -v "${PROJECT_ROOT}:/shared_host" \
+    if "${ENGINE}" run --rm \
+        -v "${PROJECT_ROOT}:${PROJECT_ROOT}" \
+        -v "$(dirname "${deck_file}"):$(dirname "${deck_file}")" \
+        -w "$(dirname "${deck_file}")" \
         "${OPM_IMAGE}" \
         flow \
-        --output-dir="/shared_host/output/${case_name}" \
-        "/shared_host/${deck_file#${PROJECT_ROOT}/}"; then
+        --output-dir="${output_dir}" \
+        "${deck_file}"; then
         local elapsed=$(( SECONDS - start ))
         ok "${case_name} completed in ${elapsed}s"
         echo ""
@@ -48,27 +54,25 @@ run_flow() {
 }
 
 # ── Pre-flight checks ─────────────────────────────────────────────────
-if ! command -v docker &>/dev/null; then
-    err "Docker is not installed. Install Docker Desktop from https://www.docker.com/products/docker-desktop/"
+if ! container_ready; then
+    container_engine_hint
     exit 1
 fi
-
-if ! docker info &>/dev/null; then
-    err "Docker daemon is not running. Start Docker Desktop and try again."
-    exit 1
-fi
+ENGINE="$(container_engine)"
+ok "Container engine: ${ENGINE}"
 
 # ── Pull image if not present ──────────────────────────────────────────
-if ! docker image inspect "${OPM_IMAGE}" &>/dev/null; then
-    info "Pulling OPM Docker image: ${OPM_IMAGE}"
-    docker pull "${OPM_IMAGE}"
+if ! "${ENGINE}" image exists "${OPM_IMAGE}" 2>/dev/null \
+     && ! "${ENGINE}" image inspect "${OPM_IMAGE}" &>/dev/null; then
+    info "Pulling OPM image: ${OPM_IMAGE}"
+    "${ENGINE}" pull "${OPM_IMAGE}"
     ok "Image pulled."
 else
-    ok "OPM Docker image already available."
+    ok "OPM image already available."
 fi
 
 # Show version
-OPM_VERSION=$(docker run --rm "${OPM_IMAGE}" flow --version 2>/dev/null || true)
+OPM_VERSION=$("${ENGINE}" run --rm "${OPM_IMAGE}" flow --version 2>/dev/null || true)
 info "OPM Flow version: ${OPM_VERSION}"
 
 # ── Extract test data if needed ────────────────────────────────────────

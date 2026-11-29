@@ -14,6 +14,9 @@ set -uo pipefail
 
 source "$(cd "$(dirname "$0")/.." && pwd)/common.sh"
 
+# See simulators/jutuldarcy/install.sh -- avoids the macOS duplicate-libomp abort.
+export KMP_DUPLICATE_LIB_OK="${KMP_DUPLICATE_LIB_OK:-TRUE}"
+
 DATA_DIR="${PROJECT_ROOT}/opm-repos/opm-data-master"
 OUTPUT_BASE="${PROJECT_ROOT}/output-jutul"
 PLATFORM="Python"  # Default: Python mode

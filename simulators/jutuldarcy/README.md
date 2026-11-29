@@ -24,6 +24,23 @@ Two modes available:
 **Python mode** uses `jutuldarcy` pip package (PyJutulDarcy) -- simplest setup.
 **Julia mode** installs Julia + JutulDarcy.jl + juliacall bridge -- full native performance.
 
+The first import installs and precompiles the Julia stack (JutulDarcy.jl,
+Jutul.jl, HYPRE, GeoEnergyIO). Expect several minutes, once.
+
+### macOS: duplicate libomp
+
+JutulDarcy pulls in `HYPRE_jll`, whose bundled `libomp` collides with the one
+already linked into a Homebrew-installed Julia. Precompilation then aborts with:
+
+```
+OMP: Error #15: Initializing libomp.dylib, but found libomp.dylib already initialized.
+```
+
+`install.sh`, `run.sh` and `runsim/jutuldarcy.py` all set
+`KMP_DUPLICATE_LIB_OK=TRUE`, which is the documented workaround. To avoid it
+entirely, install Julia from <https://julialang.org/downloads/> (or via
+`juliaup`) rather than from Homebrew.
+
 ## Running simulations
 
 ```bash
@@ -31,6 +48,25 @@ Two modes available:
 ./run.sh /path/to/DECK.DATA                                  # Run custom deck
 ./run.sh --platform Julia /path/to/DECK.DATA                 # Use Julia backend
 ```
+
+## Usage from runsim
+
+`runsim.jutuldarcy.JutulDarcy` runs decks in process through `juliacall` and
+returns results behind the same interface as the OPM Flow wrapper:
+
+```python
+from runsim import JutulDarcy
+
+sim = JutulDarcy(quiet=True)
+sim.warmup()                                  # compile before timing anything
+result = sim.simulate("DECK.DATA", output_dir="./out")
+
+print(result.wall_time, result.n_cells)
+print(result.summary().get("FPR")[-1])        # same shape as an OPM Flow result
+```
+
+Because it runs in process, the first call in a fresh Python process pays
+Julia's JIT cost (10-20 s). `warmup()` moves that outside the timed region.
 
 ## Usage in SimulatorWrap
 

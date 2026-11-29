@@ -36,3 +36,21 @@ jobs:
 
       - name: Test with pytest
         run: uv run pytest
+
+  # The supported window is `fastmcp>=3.4,<5`. The project
+  # resolves 4.x, and an app that also installs `fastapi-mcp` resolves 3.x, so
+  # the lower end of the window is proved rather than assumed. Only the agent
+  # package depends on fastmcp, so only its tests run here.
+  fastmcp-3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Install dependencies
+        run: uv sync --dev
+
+      - name: Test the agent package against fastmcp 3.x
+        run: uv run --with 'fastmcp>=3.4,<4' pytest packages/runsim-agent

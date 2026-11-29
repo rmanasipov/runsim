@@ -6,6 +6,9 @@ dist/
 build/
 .pytest_cache/
 
+# OS
+.DS_Store
+
 # Environment
 .venv/
 
@@ -16,3 +19,36 @@ build/
 
 # Tools
 .claude/
+
+.local/
+output/
+Crashdump/
+En_*/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# The notebooks carry their outputs -- figures, tables, maps -- which is about
+# 16 MB of binary blobs that git would keep for ever.
+# examples/ produces the same results; README.md says so. Strip the outputs
+# first if they are ever to be tracked.
+notebooks/
+
+# PET writes these relative to the working directory
+optim.log
+optimize_result_*.npz
+prior_ensemble.npz
+popt_restart_dump/
+
+# Local working folders and files, not for publication
+inbox/
+exchange/
+openspec/
+CLAUDE.local.md
+
+# Not published yet: the streamline and flow-diagnostics code and its test data
+packages/runsim-adapters/src/runsim_adapters/streamlines/
+packages/runsim-adapters/tests/test_streamlines_*.py
+packages/runsim-adapters/tests/data/flores_fault_4x3x2/
+packages/runsim-adapters/tests/data/flores_shut_connection_3x1x2/
+packages/runsim-adapters/tests/data/tank_*/

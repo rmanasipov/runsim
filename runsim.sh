@@ -9,6 +9,11 @@
 #   ./runsim.sh dumux [args...]                   # Run DuMux simulation
 #   ./runsim.sh dumux-docker [args...]            # Run DuMux via Docker
 #   ./runsim.sh pet [options] <example>           # Run PET example (DA/optimization)
+#   ./runsim.sh egg [args...]                     # Egg model: both simulators + plots
+#   ./runsim.sh johansen [args...]                # Johansen CO2 models: both simulators
+#   ./runsim.sh case <name> [args...]             # Any registered case: both simulators
+#   ./runsim.sh bench [args...]                   # All cases x both simulators, timed
+#   ./runsim.sh optimize <case> [args...]         # Optimize injection rates
 #   ./runsim.sh setup                             # Bootstrap environment
 #   ./runsim.sh help                              # Show this help
 #
@@ -31,7 +36,12 @@ Commands:
   dumux [args...]               Run DuMux simulation
   dumux-docker [args...]        Run DuMux via Docker
   pet [options] <example>       Run PET example (data assimilation / optimization)
-  setup                         Bootstrap environment (venv, PET, Docker)
+  egg [args...]                 Run the Egg model with both simulators, plot + time
+  johansen [args...]            Run the Johansen CO2 models with both simulators
+  case <name> [args...]         Run any registered case (brugge, norne, ...) with both
+  bench [args...]               Run every case with every simulator, report timings
+  optimize <case> [args...]     Optimize injection rates (any case, any backend)
+  setup                         Bootstrap environment (venv, PET, container engine)
   help                          Show this help
 
 Examples:
@@ -41,6 +51,13 @@ Examples:
   $(basename "$0") pet --list
   $(basename "$0") pet 3dBox/tiny
   $(basename "$0") pet 3dBox/tiny --simulator flow-docker
+  $(basename "$0") egg
+  $(basename "$0") johansen --model npd5 --injection-years 25
+  $(basename "$0") case brugge
+  $(basename "$0") case norne --simulator opm-flow
+  $(basename "$0") bench --skip-fullfield
+  $(basename "$0") optimize egg --backend ensemble --backend pet
+  $(basename "$0") optimize brugge --backend pymoo
   $(basename "$0") setup
 EOF
 }
@@ -112,6 +129,24 @@ cmd_pet() {
     exec bash "${SIMULATORS_DIR}/pet/run.sh" "$@"
 }
 
+# ── Benchmark examples ──────────────────────────────────────────────
+# Thin wrappers over the scripts in examples/, run with the venv Python so
+# they work without activating the environment first.
+run_example() {
+    local script="$1"; shift
+    if [ ! -x "$PYTHON" ]; then
+        err "Virtual environment not found at ${VENV_DIR}. Run: ./runsim.sh setup"
+        exit 1
+    fi
+    exec "$PYTHON" "${SCRIPT_DIR}/examples/${script}" "$@"
+}
+
+cmd_egg()          { run_example run_egg.py "$@"; }
+cmd_johansen()     { run_example run_johansen.py "$@"; }
+cmd_case()         { run_example run_case.py "$@"; }
+cmd_bench()        { run_example benchmark.py "$@"; }
+cmd_optimize()     { run_example optimize.py "$@"; }
+
 # ── Setup ───────────────────────────────────────────────────────────
 cmd_setup() {
     exec bash "${SIMULATORS_DIR}/setup_env.sh" "$@"
@@ -126,6 +161,11 @@ case "$CMD" in
     dumux)        shift; cmd_dumux "$@" ;;
     dumux-docker) shift; cmd_dumux_docker "$@" ;;
     pet)          shift; cmd_pet "$@" ;;
+    egg)          shift; cmd_egg "$@" ;;
+    johansen)     shift; cmd_johansen "$@" ;;
+    case)         shift; cmd_case "$@" ;;
+    bench)        shift; cmd_bench "$@" ;;
+    optimize)     shift; cmd_optimize "$@" ;;
     setup)        shift; cmd_setup "$@" ;;
     help|--help|-h) usage ;;
     *)

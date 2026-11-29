@@ -1,0 +1,11 @@
+################################
+# Dune module information file #
+################################
+
+Module: runsim-dumux
+Version: 0.1
+Maintainer: runsim
+# Required build dependencies
+Depends: dumux
+# Optional build dependencies: the reservoir application needs opm-grid (CpGrid) and reads Eclipse decks
+Suggests: opm-grid
