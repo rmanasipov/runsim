@@ -26,8 +26,10 @@ jobs:
       - name: Set up Python ${{ matrix.python-version }}
         run: uv python install ${{ matrix.python-version }}
 
+      # The optional packages the tests read results, draw figures and run searches with. JutulDarcy
+      # (Julia) is left out: the tests that need it skip without it.
       - name: Install dependencies
-        run: uv sync --dev
+        run: uv sync --dev --extra results --extra plots --extra optimize --extra cma
 
       - name: Lint with ruff
         run: |
@@ -50,7 +52,7 @@ jobs:
         uses: astral-sh/setup-uv@v4
 
       - name: Install dependencies
-        run: uv sync --dev
+        run: uv sync --dev --extra results
 
       - name: Test the agent package against fastmcp 3.x
-        run: uv run --with 'fastmcp>=3.4,<4' pytest packages/runsim-agent
+        run: uv run --extra results --with 'fastmcp>=3.4,<4' pytest packages/runsim-agent

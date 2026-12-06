@@ -8,6 +8,8 @@ grid it claims to read.
 
 from __future__ import annotations
 
+import importlib.util
+
 import numpy as np
 import pytest
 
@@ -18,6 +20,11 @@ from runsim.optimize.strategies import (
     capacity_allocation,
     capacity_weights,
     shape_bounds,
+)
+
+needs_jutuldarcy = pytest.mark.skipif(
+    importlib.util.find_spec("jutuldarcy") is None,
+    reason="building this deck goes through JutulDarcy (Julia), which is not installed",
 )
 
 
@@ -163,6 +170,7 @@ class TestShapeCase:
         with pytest.raises(ValueError, match="variables for"):
             ShapeCase(case, spec, len(INJECTORS), 4)
 
+    @needs_jutuldarcy
     def test_it_writes_a_deck_the_simulator_would_accept(self, case, tmp_path):
         """The wrapper's whole purpose is that nothing downstream notices, so
         the decode has to reach a real deck."""

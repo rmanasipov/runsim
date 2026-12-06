@@ -6,6 +6,7 @@ would score every candidate against the wrong quantity while still returning a
 plausible number.
 """
 
+import importlib.util
 import re
 
 import numpy as np
@@ -33,6 +34,11 @@ from runsim.optimize.objectives import (
 )
 
 MSCF_IN_SM3 = 28.3168
+
+needs_jutuldarcy = pytest.mark.skipif(
+    importlib.util.find_spec("jutuldarcy") is None,
+    reason="building this deck goes through JutulDarcy (Julia), which is not installed",
+)
 
 try:
     from runsim.cases.norne import NorneCase
@@ -534,6 +540,7 @@ class TestCompletionLayers:
         assert INJECTOR_LAYERS is None
         assert PRODUCER_LAYERS is None
 
+    @needs_jutuldarcy
     def test_a_window_drops_completions_outside_it(self, tmp_path):
         case = get_case("norne-co2")
         published = case.prepare(output_dir=tmp_path / "all", injection_years=2).read_text()
@@ -549,6 +556,7 @@ class TestCompletionLayers:
         assert min(injector_layers(published)) == 1
         assert min(injector_layers(deep)) == 12
 
+    @needs_jutuldarcy
     def test_an_interval_is_clipped_not_just_filtered(self, tmp_path):
         """A completion spanning the window's edge must not perforate outside
         it -- filtering whole records alone would leave layers above the window."""
@@ -560,6 +568,7 @@ class TestCompletionLayers:
         for top, bottom in re.findall(r"'(?:C|F)-[\w-]+' \d+ \d+ (\d+) (\d+)", block):
             assert 12 <= int(top) <= int(bottom) <= 22
 
+    @needs_jutuldarcy
     def test_a_window_no_well_can_reach_is_refused(self, tmp_path):
         """C-4AH stops at layer 15; a window below that leaves it with nothing,
         and a silently uncompleted injector would just stop injecting."""
@@ -567,11 +576,13 @@ class TestCompletionLayers:
         with pytest.raises(ValueError, match="no completion inside layers"):
             case.prepare(output_dir=tmp_path, injection_years=2, injector_layers=(16, 22))
 
+    @needs_jutuldarcy
     def test_restart_output_is_off_by_default(self, tmp_path):
         case = get_case("norne-co2")
         deck = case.prepare(output_dir=tmp_path / "off", injection_years=2).read_text()
         assert not re.search(r"^RPTRST\b", deck, re.MULTILINE)
 
+    @needs_jutuldarcy
     def test_restart_output_can_be_asked_for(self, tmp_path):
         """Well totals say what came out; only the restart says where the plume is."""
         case = get_case("norne-co2")
@@ -594,6 +605,7 @@ class TestBrineVoidage:
         rates = re.findall(r"'OPEN' 'WRAT' 1\* ([\d.]+)", deck_text)
         return sum(float(r) for r in rates)
 
+    @needs_jutuldarcy
     def test_it_scales_with_the_injected_volume(self, tmp_path):
         from runsim.cases.norne_co2 import CO2_SURFACE_DENSITY
 
@@ -608,6 +620,7 @@ class TestBrineVoidage:
             targets[mt] = self._target(deck.read_text())
         assert targets[2.0] / targets[1.0] == pytest.approx(2.0, rel=1e-6)
 
+    @needs_jutuldarcy
     def test_the_design_rate_writes_the_voidage_matched_target(self, tmp_path):
         from runsim.cases.norne_co2 import BRINE_TARGET_RATE
 
@@ -624,6 +637,7 @@ class TestBrineVoidage:
         assert DESIGN_RATE_MTPA == 1.5
         assert BRINE_TARGET_RATE == pytest.approx(8800.0 * 1.5 / 2.0, rel=1e-6)
 
+    @needs_jutuldarcy
     def test_it_never_exceeds_the_facility_cap(self, tmp_path):
         """The 65,000 bbl/day limit is a facility constraint, so a large
         injection rate must not scale brine past it."""
@@ -640,6 +654,7 @@ class TestBrineVoidage:
         # that matters, but more than a 1e-6 relative tolerance allows.
         assert self._target(deck.read_text()) == pytest.approx(BRINE_RATE_CAP, abs=0.1)
 
+    @needs_jutuldarcy
     def test_an_explicit_rate_still_wins(self, tmp_path):
         case = get_case("norne-co2")
         deck = case.apply_controls(
