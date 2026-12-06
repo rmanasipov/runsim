@@ -269,3 +269,39 @@ class TestTheHardBackstop:
         finally:
             process.kill()
             process.wait(timeout=10)
+
+    def test_a_job_that_finished_is_not_failed_for_being_polled_late(self, store):
+        """The record stays `running` until somebody asks, so a job that wrote its result inside
+        its budget and is first polled past the backstop used to be killed after the fact."""
+        import time
+
+        process = self.running_job(store, "finished", hard_deadline=time.time() - 1.0)
+        try:
+            folder = store._dir("finished")
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "result.json").write_text(json.dumps({"best_value": 3.0}))
+
+            job = store.get("finished")
+
+            assert job.state == "succeeded", job.detail
+            assert job.result == {"best_value": 3.0}
+        finally:
+            process.kill()
+            process.wait(timeout=10)
+
+    def test_a_job_that_reported_an_error_keeps_its_own_message(self, store):
+        import time
+
+        process = self.running_job(store, "errored", hard_deadline=time.time() - 1.0)
+        try:
+            folder = store._dir("errored")
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "error.json").write_text(json.dumps({"detail": "the deck was refused"}))
+
+            job = store.get("errored")
+
+            assert job.state == "failed"
+            assert job.detail == "the deck was refused"
+        finally:
+            process.kill()
+            process.wait(timeout=10)

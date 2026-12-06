@@ -80,15 +80,13 @@ class StoredRun:
             )
         return _load_summary(path)
 
-    @property
     def provenance(self) -> dict[str, Any]:
-        """Code, environment and inputs that produced this run."""
+        """Code, environment and inputs that produced this run. Reads ``provenance.json``."""
         path = self.root / "provenance.json"
         return json.loads(path.read_text()) if path.is_file() else {}
 
-    @property
     def deck(self) -> dict[str, Any]:
-        """The stored deck text and the hashes of everything it included."""
+        """The stored deck text and the hashes of everything it included. Reads ``deck.json``."""
         path = self.root / "deck.json"
         return json.loads(path.read_text()) if path.is_file() else {}
 
@@ -111,7 +109,7 @@ class StoredRun:
         Raises:
             ValueError: When no deck was stored, so there is nothing to compare.
         """
-        stored = self.deck
+        stored = self.deck()
         if not stored:
             raise ValueError(
                 f"{self.meta.get('name')!r} has no stored deck to compare against. "
@@ -154,9 +152,9 @@ class StoredRun:
             )
         return self.summary(int(closest["index"]))
 
-    @property
     def best_summary(self) -> SummaryData:
-        """The time series of the best evaluation."""
+        """The time series of the best evaluation. Loads it from disk and raises when no
+        evaluation succeeded."""
         successful = [e for e in self.evaluations if e["ok"]]
         if not successful:
             raise ValueError("This run has no successful evaluations.")
@@ -390,6 +388,7 @@ def _result_to_dict(result: OptimizationResult) -> dict[str, Any]:
             "unit": spec.unit,
             "total": spec.total,
             "groups": spec.groups,
+            "total_mode": spec.total_mode,
         }
     return out
 
@@ -408,6 +407,7 @@ def _result_from_dict(data: dict[str, Any]) -> OptimizationResult:
             unit=spec_data.get("unit", "sm3/day"),
             total=spec_data.get("total"),
             groups=spec_data.get("groups"),
+            total_mode=spec_data.get("total_mode", "equal"),
         )
     data["best_controls"] = np.asarray(data.get("best_controls", []), dtype=float)
     data["history"] = [tuple(row) for row in data.get("history", [])]

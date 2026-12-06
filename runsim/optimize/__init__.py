@@ -288,8 +288,10 @@ def optimize(
         backend_options: Settings for the optimizer.
         keep_runs: Keep every evaluation's simulator output.
     """
-    case_options = dict(case_options or {})
-    spec = case.control_spec(**{**case_options, **(spec_options or {})})
+    # `apply_controls` lays the vector out with the same `periods` the spec was built with, so it
+    # gets the spec options too; every case's `apply_controls` ignores the ones it does not use.
+    case_options = {**(case_options or {}), **(spec_options or {})}
+    spec = case.control_spec(**case_options)
 
     problem = OptimizationProblem(
         case,

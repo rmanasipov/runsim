@@ -418,3 +418,31 @@ class TestReadSummary:
 
         report = read_summary(SeriesRequest(path=str(run_base), keywords=["FOPR"]))
         assert len(report.series[0].values) <= MAX_POINTS
+
+
+class TestASetupJobIsNotStartedIfItsSimulatorCannotRun:
+    """`start_setup_optimization` promised this, and the other two start tools did it; it did not."""
+
+    def test_an_unready_simulator_is_refused_with_its_reason(self, tmp_path, monkeypatch):
+        from runsim.simulators.opm import OPMFlow
+
+        from runsim_agent.schemas import SetupRequest
+        from runsim_agent.tools import start_setup_optimization
+
+        deck = tmp_path / "CASE.DATA"
+        deck.write_text("RUNSPEC\n")
+        monkeypatch.setattr(OPMFlow, "readiness", lambda self: (False, "engine is stopped"))
+        request = SetupRequest(setup=a_valid_setup(deck), output_dir=str(tmp_path / "out"))
+        with pytest.raises(RuntimeError, match="engine is stopped"):
+            start_setup_optimization(request, jobs=None)
+
+    def test_an_unknown_simulator_is_refused_by_name(self, tmp_path):
+        from runsim_agent.schemas import SetupRequest
+        from runsim_agent.tools import start_setup_optimization
+
+        deck = tmp_path / "CASE.DATA"
+        deck.write_text("RUNSPEC\n")
+        setup = {**a_valid_setup(deck), "simulator": "no-such-simulator"}
+        request = SetupRequest(setup=setup, output_dir=str(tmp_path / "out"))
+        with pytest.raises((ValueError, KeyError), match="no-such-simulator"):
+            start_setup_optimization(request, jobs=None)

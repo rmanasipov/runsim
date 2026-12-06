@@ -189,3 +189,98 @@ def test_a_setups_signature_ignores_the_budget_but_not_the_data():
     )
     assert base.signature() != full_setup(deck="decks/other.DATA").signature()
     assert base.signature() != full_setup(observed=observed_from(1.0, 1.0)).signature()
+
+
+# 9. `optimize()` gives `apply_controls` the options the control spec was built from.
+class _PeriodCase(VectorCase):
+    """A case whose spec has `periods` blocks of two controls, and whose deck writer needs the same
+    `periods` to lay a vector out (as the Egg, Brugge and Norne cases do)."""
+
+    def __init__(self):
+        super().__init__(box(2))
+        self.apply_options: list[dict] = []
+
+    def control_spec(self, *, periods: int = 1, **_):
+        return box(2 * periods)
+
+    def apply_controls(self, controls, *, output_dir, periods: int = 1, **options):
+        self.apply_options.append({"periods": periods, **options})
+        assert np.asarray(controls).size == 2 * periods, "the writer laid out the wrong blocks"
+        return super().apply_controls(controls, output_dir=output_dir)
+
+
+def test_periods_given_as_a_spec_option_reach_apply_controls(tmp_path):
+    from runsim.optimize import optimize
+
+    case = _PeriodCase()
+    result = optimize(
+        case,
+        FunctionSimulator(lambda x: run(np.full(11, float(x.sum())))),
+        output_dir=str(tmp_path),
+        backend="scipy",
+        objective=WeightedObjective(
+            [(1.0, MisfitTerm("m", "WOPR", observed(np.zeros(11)), well="P1"))]
+        ),
+        spec_options={"periods": 3},
+        backend_options={"method": "Powell", "max_evaluations": 5},
+    )
+
+    assert result.spec.size == 6
+    assert case.apply_options, "no candidate reached the deck writer"
+    assert {o["periods"] for o in case.apply_options} == {3}
+
+
+# 10. The signature follows the deck's text and its includes, not only the deck's name.
+def test_a_setups_signature_follows_the_decks_contents(tmp_path):
+    from tests.test_optimize_recovery import full_setup
+
+    (tmp_path / "PERM.INC").write_text("PERMX\n 100 /\n")
+    deck = tmp_path / "FIELD.DATA"
+    deck.write_text("GRID\nINCLUDE\n  'PERM.INC' /\n")
+    before = full_setup(deck=str(deck)).signature()
+    assert full_setup(deck=str(deck)).signature() == before
+
+    (tmp_path / "PERM.INC").write_text("PERMX\n 900 /\n")
+    after_include = full_setup(deck=str(deck)).signature()
+    assert after_include != before, "an edited include kept the old checkpoint"
+
+    deck.write_text("GRID\nINCLUDE\n  'PERM.INC' /\nSCHEDULE\n")
+    assert full_setup(deck=str(deck)).signature() != after_include
+
+
+def test_a_setups_signature_still_works_when_the_deck_is_not_there_yet():
+    from tests.test_optimize_recovery import full_setup
+
+    assert full_setup(deck="decks/missing.DATA").signature() == (
+        full_setup(deck="decks/missing.DATA").signature()
+    )
+
+
+# 11. A setup job keeps a checkpoint, as the job layer's messages say it does.
+def test_a_setup_job_runs_with_a_checkpoint_cache(tmp_path, monkeypatch):
+    from runsim_agent.work import run_setup_optimization
+
+    import runsim.optimize as optimize_module
+    from runsim.optimize.checkpoint import EvaluationCache
+    from tests.test_optimize_recovery import full_setup
+
+    seen: dict = {}
+
+    class Stop(Exception):
+        pass
+
+    def fake_run_setup(setup, **kwargs):
+        seen.update(kwargs)
+        raise Stop
+
+    monkeypatch.setattr(optimize_module, "run_setup", fake_run_setup)
+    setup = full_setup()
+    out = tmp_path / "job"
+
+    with pytest.raises(Stop):
+        run_setup_optimization({"setup": setup.to_dict(), "output_dir": str(out)})
+
+    cache = seen.get("cache")
+    assert isinstance(cache, EvaluationCache), "no checkpoint cache was passed to run_setup"
+    assert cache.signature == setup.signature()
+    assert out in cache.path.parents

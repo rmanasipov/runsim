@@ -114,6 +114,15 @@ def start_setup_optimization(request: SetupRequest, *, jobs: JobStore) -> Job:
 
     built = OptimizationSetup.from_dict(request.setup, allow_python=False)
 
+    # readiness(), not is_available(): see start_simulation. An unknown name raises here too.
+    from runsim.simulators import make_simulator
+
+    ready, reason = make_simulator(built.simulator).readiness()
+    if not ready:
+        raise RuntimeError(
+            f"{built.simulator} cannot run here: {reason}. catalog() lists what can."
+        )
+
     return jobs.submit(
         "optimization",
         "runsim_agent.work:run_setup_optimization",

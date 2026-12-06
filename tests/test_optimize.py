@@ -683,11 +683,18 @@ class TestPeakPressureMargin:
         )
         assert PeakPressureMargin(limit=500.0)(summary) == pytest.approx(80.0)
 
-    def test_missing_series_is_neutral(self):
+    def test_a_series_the_run_does_not_have_fails_loudly(self):
+        """It used to score 0.0, which a multi-objective search reads as a constant objective: the
+        default watches well INJ, and a deck whose injector is named otherwise got no trade-off."""
         from runsim.optimize import PeakPressureMargin
 
-        summary = SummaryData(days=np.array([1.0]), field={}, wells={})
-        assert PeakPressureMargin(limit=500.0)(summary) == 0.0
+        summary = SummaryData(
+            days=np.array([1.0]),
+            field={},
+            wells={"I1": {"WBHP": np.array([300.0])}},
+        )
+        with pytest.raises(KeyError, match="WBHP.*INJ"):
+            PeakPressureMargin(limit=500.0)(summary)
 
 
 class TestRetries:

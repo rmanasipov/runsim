@@ -172,13 +172,13 @@ class TestReproduceARun:
     def test_the_stored_deck_is_the_deck(self, tmp_path):
         _, store = self._save(tmp_path)
         stored = store.load("run")
-        assert "NORNE CO2 STORE" in stored.deck["text"]
-        assert stored.deck["includes"]
-        assert all(len(h) == 64 for h in stored.deck["includes"].values())
+        assert "NORNE CO2 STORE" in stored.deck()["text"]
+        assert stored.deck()["includes"]
+        assert all(len(h) == 64 for h in stored.deck()["includes"].values())
 
     def test_provenance_travels_with_the_run(self, tmp_path):
         _, store = self._save(tmp_path)
-        provenance = store.load("run").provenance
+        provenance = store.load("run").provenance()
         assert "commit" in provenance["code"]
         assert provenance["environment"]["python"]
 

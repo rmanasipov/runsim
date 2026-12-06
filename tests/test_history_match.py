@@ -118,23 +118,23 @@ def a_history_match(deck, observed, **changes) -> OptimizationSetup:
 
 class TestTheDeckSuppliesItsStartDate:
     def test_the_start_date_is_read_from_the_deck(self, deck):
-        assert DeckCase(deck, ParameterSet([])).start_date == dt.date(2020, 1, 1)
+        assert DeckCase(deck, ParameterSet([])).start_date() == dt.date(2020, 1, 1)
 
     def test_it_is_read_once(self, deck, monkeypatch):
         case = DeckCase(deck, ParameterSet([]))
-        assert case.start_date == dt.date(2020, 1, 1)
+        assert case.start_date() == dt.date(2020, 1, 1)
         # A second ask must not re-read; the date is the same for every candidate.
         monkeypatch.setattr(
             case, "_read_start_date", lambda: pytest.fail("re-read the deck's START")
         )
-        assert case.start_date == dt.date(2020, 1, 1)
+        assert case.start_date() == dt.date(2020, 1, 1)
 
     def test_an_unreadable_deck_gives_none_rather_than_raising(self, tmp_path):
         nonsense = tmp_path / "X.DATA"
         nonsense.write_text("not a deck at all\n")
         case = DeckCase(nonsense, ParameterSet([]))
         # None is a real answer: run_setup then simply does not supply the key.
-        assert case.start_date is None
+        assert case.start_date() is None
         # ...but not an unexplained one. A silent None is what made a history
         # match return -inf with the reason nowhere.
         assert case.start_date_problem, "no reason was recorded for the missing START"
@@ -149,7 +149,7 @@ class TestTheDeckSuppliesItsStartDate:
 
         monkeypatch.setattr(deckcase_module, "_editor", lambda: Broken())
         with pytest.raises(RuntimeError, match="a bug in here"):
-            DeckCase(deck, ParameterSet([])).start_date
+            DeckCase(deck, ParameterSet([])).start_date()
 
     def test_a_deck_the_parser_refuses_is_the_decks_problem(self, tmp_path, monkeypatch):
         """The adapter's `DeckError` is a ValueError, and means "this deck"."""
@@ -165,7 +165,7 @@ class TestTheDeckSuppliesItsStartDate:
         deck_path = tmp_path / "Y.DATA"
         deck_path.write_text("RUNSPEC\n")
         case = DeckCase(deck_path, ParameterSet([]))
-        assert case.start_date is None
+        assert case.start_date() is None
         assert "advances no time" in case.start_date_problem
 
 

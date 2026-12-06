@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -311,3 +312,39 @@ class TestARunCanBeBounded:
         make_simulator("dumux").run(self.deck(tmp_path), tmp_path / "out")
 
         assert seen["command"][: len(launcher)] == launcher, seen["command"]
+
+
+class TestDuMuxSimulateCallsTheAdapterAsItIsWritten:
+    """`simulate` once called `run(prepared, ...)`, but the adapter's `run` takes a deck and a
+    directory."""
+
+    def test_simulate_hands_the_deck_and_directory_to_run(self, tmp_path, monkeypatch):
+        import runsim_adapters.dumux as adapter
+        import runsim_adapters.eclipse.writer as writer
+
+        from runsim.simulators.dumux import DuMux
+
+        seen: dict = {}
+
+        # The adapter's own signature, so a call with the wrong arguments fails here too.
+        def fake_run(deck_path, work_dir, *, binary=None, **_unused):
+            seen["deck"], seen["work_dir"], seen["binary"] = deck_path, work_dir, binary
+            return SimpleNamespace(n_active=7)
+
+        def fake_write(export, out_dir):
+            seen["export"] = export
+            (Path(out_dir) / "CASE.SMSPEC").write_text("x")
+
+        monkeypatch.setattr(DuMux, "readiness", lambda self: (True, ""))
+        monkeypatch.setattr(adapter, "run", fake_run)
+        monkeypatch.setattr(writer, "write_eclipse", fake_write)
+
+        deck = tmp_path / "CASE.DATA"
+        deck.write_text("RUNSPEC\n")
+        result = make_simulator("dumux").simulate(deck, tmp_path / "out")
+
+        assert "TypeError" not in result.message, result.message
+        assert result.ok is True, result.message
+        assert seen["deck"] == deck.resolve()
+        assert seen["work_dir"] == (tmp_path / "out").resolve()
+        assert result.n_cells == 7

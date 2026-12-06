@@ -117,3 +117,20 @@ class TestIncludeResolution:
         deck = tmp_path / "D.DATA"
         deck.write_text("DIMENS\n 1 1 1 /\nINCLUDE\n  'nope.INC' /\n")
         np.testing.assert_array_equal(read_deck_keyword(deck, "DIMENS"), [1, 1, 1])
+
+
+class TestAbsolutiseIncludes:
+    def test_an_indented_include_is_made_absolute_too(self, tmp_path):
+        """`include_files` accepts leading whitespace before INCLUDE, so the rewrite has to as
+        well: an indented one kept its relative name and a copy of the deck could not find it."""
+        from runsim.io.grdecl import absolutise_includes, include_files
+
+        (tmp_path / "GRID.INC").write_text("DX\n 1 /\n")
+        text = "GRID\n  INCLUDE\n    'GRID.INC' /\nINCLUDE\n  'GRID.INC' /\n"
+        (tmp_path / "CASE.DATA").write_text(text)
+
+        out = absolutise_includes(text, tmp_path)
+
+        assert "'GRID.INC'" not in out, out
+        assert out.count(f"'{tmp_path / 'GRID.INC'}'") == 2
+        assert len(include_files(tmp_path / "CASE.DATA")) == 2

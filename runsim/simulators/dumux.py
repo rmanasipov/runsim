@@ -135,15 +135,15 @@ class DuMux(Simulator):
                 message=reason,
             )
 
-        from runsim_adapters.dumux import collect, prepare, run
+        from runsim_adapters.dumux import run
         from runsim_adapters.eclipse.writer import write_eclipse
 
         output_dir.mkdir(parents=True, exist_ok=True)
         start = time.perf_counter()
         try:
-            prepared = prepare(deck_file, output_dir)
-            run(prepared, binary=self._binary)
-            export = collect(prepared)
+            # The adapter's `run` stages the deck, starts the application and reads
+            # the results back, so it takes the deck and a work directory.
+            export = run(deck_file, output_dir, binary=self._binary)
             write_eclipse(export, output_dir)
         # Every failure, not three kinds of it: the docstring promises a sweep
         # over simulators finishes and reports, and a KeyError from `collect` or

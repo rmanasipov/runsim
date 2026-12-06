@@ -104,6 +104,25 @@ class TestRoundTrip:
         assert spec.total == pytest.approx(300.0)
         assert spec.upper == pytest.approx([500.0, 500.0])
 
+    def test_a_cap_stays_a_cap(self, tmp_path, result, problem):
+        """A spec saved with `total_mode="max"` used to come back as "equal", which scales a
+        schedule that sat under the cap up to it."""
+        capped = ControlSpec(
+            names=["C-1H", "C-2H"],
+            initial=np.array([10.0, 20.0]),
+            lower=np.zeros(2),
+            upper=np.array([500.0, 500.0]),
+            total=100.0,
+            total_mode="max",
+        )
+        result.spec = capped
+        store = RunStore(tmp_path)
+        store.save("capped", result, problem)
+        back = store.load("capped").result.spec
+
+        assert back.total_mode == "max"
+        assert back.enforce_total(np.array([30.0, 50.0])) == pytest.approx([30.0, 50.0])
+
     def test_every_candidate_is_recorded(self, tmp_path, result, problem):
         store = RunStore(tmp_path)
         store.save("run", result, problem)
@@ -130,7 +149,7 @@ class TestRoundTrip:
     def test_the_best_evaluation_is_reachable(self, tmp_path, result, problem):
         store = RunStore(tmp_path)
         store.save("run", result, problem)
-        assert store.load("run").best_summary.final("FGIT") == pytest.approx(2.0e6)
+        assert store.load("run").best_summary().final("FGIT") == pytest.approx(2.0e6)
 
     def test_a_failed_evaluation_has_no_series(self, tmp_path, result, problem):
         store = RunStore(tmp_path)

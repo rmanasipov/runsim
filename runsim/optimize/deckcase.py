@@ -223,13 +223,13 @@ class DeckCase:
             self._regions = editor.read_region_arrays(self.deck, can_read=self.can_read)
         return self._regions
 
-    @property
     def start_date(self) -> datetime.date | None:
         """The deck's ``START`` date, or ``None`` when it cannot be read.
 
         A misfit term needs this: observed data is dated, and mapping a date onto
-        a day of the run is impossible without it. Read once and cached, since it
-        is the same for every candidate.
+        a day of the run is impossible without it. The first call reads the deck and
+        its INCLUDE files from disk; the answer is cached, since it is the same for
+        every candidate. When it is ``None``, ``start_date_problem`` says why.
         """
         if self._start_date is _UNREAD:
             self._start_date = self._read_start_date()
@@ -333,8 +333,8 @@ def run_setup(
     # the deck's START. Nothing was supplying it, so a history match validated,
     # ran, and reported -inf: every evaluation failed on a missing context key and
     # the failure never reached the caller.
-    if "start_date" not in context and case.start_date is not None:
-        context["start_date"] = case.start_date
+    if "start_date" not in context and case.start_date() is not None:
+        context["start_date"] = case.start_date()
 
     runner = SerialRunner() if setup.concurrency <= 1 else ThreadRunner(setup.concurrency)
     problem = OptimizationProblem(

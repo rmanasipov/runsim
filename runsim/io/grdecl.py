@@ -121,7 +121,7 @@ _INCLUDE = re.compile(r"^[ \t]*INCLUDE[ \t]*(?:--.*)?$", re.MULTILINE)
 #: quotes, take a bare name (an unquoted path cannot contain ``/`` anyway, since
 #: the parser ends the record there) and require whitespace before the slash.
 _INCLUDE_NAME = re.compile(
-    r"^INCLUDE[ \t]*(?:--[^\n]*)?\n[ \t]*(?:'([^'\n]+)'[ \t]*|([^\s'/][^\s']*)[ \t]+)/",
+    r"^[ \t]*INCLUDE[ \t]*(?:--[^\n]*)?\n[ \t]*(?:'([^'\n]+)'[ \t]*|([^\s'/][^\s']*)[ \t]+)/",
     re.MULTILINE,
 )
 

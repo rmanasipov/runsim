@@ -69,13 +69,23 @@ def run_optimization(payload: dict[str, Any]) -> dict[str, Any]:
 
 def run_setup_optimization(payload: dict[str, Any]) -> dict[str, Any]:
     """One declarative setup, run against its deck. ``payload`` is a ``SetupRequest`` dump."""
+    from pathlib import Path
+
     from runsim.optimize import OptimizationSetup, run_setup
+    from runsim.optimize.checkpoint import EvaluationCache
 
     built = OptimizationSetup.from_dict(payload["setup"], allow_python=False)
+    # What every evaluation has finished is written here as it completes, so a job killed at its
+    # hard deadline and submitted again with the same output directory does not repeat them. A
+    # directory that holds another setup's checkpoint is refused, not mixed.
+    cache = EvaluationCache(
+        Path(payload["output_dir"]) / "checkpoint.jsonl", signature=built.signature()
+    )
     result = run_setup(
         built,
         output_dir=payload["output_dir"],
         keep_runs=bool(payload.get("keep_runs")),
+        cache=cache,
     )
     record = result_record(result)
     record["signature"] = built.signature()

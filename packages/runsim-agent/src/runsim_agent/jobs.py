@@ -272,12 +272,16 @@ class JobStore:
         if record["state"] != "running":
             return Job.model_validate(_public(record))
 
-        overrun = self._past_hard_deadline(job_id, record)
-        if overrun is not None:
-            return overrun
-
         folder = self._dir(job_id)
         result_path, error_path = folder / "result.json", folder / "error.json"
+
+        # A job that wrote its answer is finished, however late it is first asked about: the
+        # record stays "running" until someone polls, so the backstop must not be applied to a
+        # job that was done long before it was reached.
+        if not result_path.is_file() and not error_path.is_file():
+            overrun = self._past_hard_deadline(job_id, record)
+            if overrun is not None:
+                return overrun
 
         if result_path.is_file():
             record.update(

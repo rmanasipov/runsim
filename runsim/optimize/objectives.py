@@ -286,7 +286,16 @@ class PeakPressureMargin:
 
     def __call__(self, summary: SummaryData, **_: object) -> float:
         values = summary.get(self.keyword, well=self.well)
-        if values is None or len(values) == 0:
+        if values is None:
+            # Not 0.0: a constant score looks like a plausible margin and flattens a trade-off
+            # curve. The default watches well INJ, which most decks do not have.
+            where = f" for well {self.well}" if self.well else ""
+            wells = ", ".join(sorted(summary.wells)[:12]) or "(none)"
+            raise KeyError(
+                f"{self.name}: {summary.source or 'this run'} reported no {self.keyword}{where}. "
+                f"Wells available: {wells}. Pass keyword= and well= for this deck."
+            )
+        if len(values) == 0:
             return 0.0
         # Shut-in periods report a zero BHP; those are not real pressures.
         active = values[values > 0.0]

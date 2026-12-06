@@ -19,6 +19,37 @@ __all__ = ["OptimizationSetup"]
 MODES = ("production", "history_match")
 
 
+def _deck_digest(deck: str) -> str | None:
+    """A hash of the deck's text and of every INCLUDE file it pulls in, followed through nested
+    includes. ``None`` when the deck is not a readable file (a setup is validated, and its
+    signature asked for, before the deck always exists); an include that cannot be read counts as
+    its own value, so a file that appears later changes the digest."""
+    import hashlib
+    from pathlib import Path
+
+    from runsim.io.grdecl import include_files
+
+    start = Path(deck).expanduser()
+    if not start.is_file():
+        return None
+    digest = hashlib.sha256()
+    seen: set[Path] = set()
+    pending = [start.resolve()]
+    while pending:
+        path = pending.pop(0)
+        if path in seen:
+            continue
+        seen.add(path)
+        digest.update(str(path.name).encode())
+        try:
+            digest.update(path.read_bytes())
+        except OSError:
+            digest.update(b"<unreadable>")
+            continue
+        pending.extend(include_files(path))
+    return digest.hexdigest()[:16]
+
+
 @dataclass
 class OptimizationSetup:
     """What to vary, how to score it, and how to search.
@@ -95,14 +126,16 @@ class OptimizationSetup:
 
     def signature(self) -> str:
         """The checkpoint signature of this setup: parameters and bounds, the objective with its
-        observed data, the deck, simulator and mode. The budget, seed and concurrency are left out,
-        so a resume may change them."""
+        observed data, the deck (its name and a digest of its text and INCLUDE files, so an
+        edited deck does not reuse the old numbers), simulator and mode. The budget, seed and
+        concurrency are left out, so a resume may change them."""
         from runsim.optimize.checkpoint import signature_of
 
         return signature_of(
             self.parameters.to_control_spec(),
             self.objective.to_dict(),
             deck=self.deck,
+            deck_contents=_deck_digest(self.deck),
             simulator=self.simulator,
             mode=self.mode,
             parameters=self.parameters.to_dict(),

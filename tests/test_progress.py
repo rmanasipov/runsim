@@ -288,7 +288,7 @@ class TestFinancialFigure:
         from runsim.viz.progress import CASH_TERMS, financial_breakdown
 
         cash = financial_breakdown(
-            {"A": store.load_summary("A"), "E": store.load("E").best_summary}, objective
+            {"A": store.load_summary("A"), "E": store.load("E").best_summary()}, objective
         )
         steps = sum(cash["E"][key] - cash["A"][key] for key, _ in CASH_TERMS)
         assert steps == pytest.approx(cash["E"]["cash flow"] - cash["A"]["cash flow"], abs=1e-9)
@@ -300,7 +300,7 @@ class TestFinancialFigure:
         from runsim.viz.progress import financial_breakdown
 
         cash = financial_breakdown(
-            {"A": store.load_summary("A"), "E": store.load("E").best_summary}, objective
+            {"A": store.load_summary("A"), "E": store.load("E").best_summary()}, objective
         )
         assert cash["E"]["injection cost"] == pytest.approx(cash["A"]["injection cost"], rel=1e-6)
 
@@ -314,8 +314,8 @@ class TestFinancialFigure:
         cash = financial_breakdown(
             {
                 "A": store.load_summary("A"),
-                "C": store.load("C").best_summary,
-                "E": store.load("E").best_summary,
+                "C": store.load("C").best_summary(),
+                "E": store.load("E").best_summary(),
             },
             objective,
         )
