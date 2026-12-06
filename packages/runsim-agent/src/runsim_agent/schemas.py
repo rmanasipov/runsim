@@ -221,7 +221,11 @@ class SetupRequest(_Model):
     """
 
     setup: dict[str, Any] = Field(description="OptimizationSetup.to_dict() form.")
-    output_dir: str = Field(description="Root for per-candidate decks and simulator output.")
+    output_dir: str = Field(
+        description="Root for per-candidate decks and simulator output. The job also keeps its "
+        "checkpoint (checkpoint.jsonl) here: submitting the same setup into the same directory "
+        "resumes it, and a directory that holds another setup's checkpoint is refused."
+    )
     keep_runs: bool = Field(default=False, description="Keep every candidate's simulator output.")
     store: str | None = Field(
         default=None, description="RunStore root; the result is saved there when given."

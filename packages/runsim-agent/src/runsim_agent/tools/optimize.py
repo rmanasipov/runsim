@@ -16,6 +16,7 @@ runsim yet, so no tool here pretends to do it.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from runsim_agent.jobs import JobStore
@@ -123,10 +124,15 @@ def start_setup_optimization(request: SetupRequest, *, jobs: JobStore) -> Job:
             f"{built.simulator} cannot run here: {reason}. catalog() lists what can."
         )
 
+    # The job runs in its own folder, so a relative deck path would mean another file there than
+    # it did for validate_setup, and the signature the report gave would not be the job's.
+    payload = request.model_dump()
+    payload["setup"] = {**payload["setup"], "deck": str(Path(built.deck).expanduser().resolve())}
+
     return jobs.submit(
         "optimization",
         "runsim_agent.work:run_setup_optimization",
-        request.model_dump(),
+        payload,
         output_dir=request.output_dir,
         detail=f"{built.optimiser.get('name')} on {built.name}, "
         f"{report.n_parameters} parameters, deck {built.deck}",

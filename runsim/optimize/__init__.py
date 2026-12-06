@@ -288,10 +288,14 @@ def optimize(
         backend_options: Settings for the optimizer.
         keep_runs: Keep every evaluation's simulator output.
     """
-    # `apply_controls` lays the vector out with the same `periods` the spec was built with, so it
-    # gets the spec options too; every case's `apply_controls` ignores the ones it does not use.
-    case_options = {**(case_options or {}), **(spec_options or {})}
-    spec = case.control_spec(**case_options)
+    case_options = dict(case_options or {})
+    spec_options = dict(spec_options or {})
+    spec = case.control_spec(**{**case_options, **spec_options})
+    # `apply_controls` lays the vector out with the same `periods` the spec was built with. The
+    # other spec options (bounds, rate factors) are for the spec only: a deck writer need not
+    # accept them.
+    if "periods" in spec_options:
+        case_options["periods"] = spec_options["periods"]
 
     problem = OptimizationProblem(
         case,

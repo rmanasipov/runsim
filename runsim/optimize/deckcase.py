@@ -97,7 +97,7 @@ class DeckCase:
         # shared case. Plain attributes meant the notes a caller read could belong
         # to another candidate's deck. Thread-local keeps each thread's own.
         self._local = threading.local()
-        #: Why :attr:`start_date` is ``None``, when it is. Empty while it has not
+        #: Why :meth:`start_date` is ``None``, when it is. Empty while it has not
         #: been asked for, or when the deck's START was read.
         self.start_date_problem = ""
 

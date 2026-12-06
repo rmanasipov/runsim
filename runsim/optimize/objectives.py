@@ -291,7 +291,7 @@ class PeakPressureMargin:
             # curve. The default watches well INJ, which most decks do not have.
             where = f" for well {self.well}" if self.well else ""
             wells = ", ".join(sorted(summary.wells)[:12]) or "(none)"
-            raise KeyError(
+            raise ValueError(
                 f"{self.name}: {summary.source or 'this run'} reported no {self.keyword}{where}. "
                 f"Wells available: {wells}. Pass keyword= and well= for this deck."
             )

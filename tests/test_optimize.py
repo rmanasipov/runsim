@@ -693,7 +693,9 @@ class TestPeakPressureMargin:
             field={},
             wells={"I1": {"WBHP": np.array([300.0])}},
         )
-        with pytest.raises(KeyError, match="WBHP.*INJ"):
+        # Not a KeyError: str(KeyError(...)) is the quoted repr, which is what a failed
+        # evaluation would show the user.
+        with pytest.raises(ValueError, match="WBHP.*INJ"):
             PeakPressureMargin(limit=500.0)(summary)
 
 

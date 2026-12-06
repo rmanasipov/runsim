@@ -78,8 +78,10 @@ def run_setup_optimization(payload: dict[str, Any]) -> dict[str, Any]:
     # What every evaluation has finished is written here as it completes, so a job killed at its
     # hard deadline and submitted again with the same output directory does not repeat them. A
     # directory that holds another setup's checkpoint is refused, not mixed.
+    # Resolved the way the problem resolves it, so the checkpoint sits beside the runs.
     cache = EvaluationCache(
-        Path(payload["output_dir"]) / "checkpoint.jsonl", signature=built.signature()
+        Path(payload["output_dir"]).expanduser().resolve() / "checkpoint.jsonl",
+        signature=built.signature(),
     )
     result = run_setup(
         built,

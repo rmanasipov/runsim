@@ -284,3 +284,135 @@ def test_a_setup_job_runs_with_a_checkpoint_cache(tmp_path, monkeypatch):
     assert isinstance(cache, EvaluationCache), "no checkpoint cache was passed to run_setup"
     assert cache.signature == setup.signature()
     assert out in cache.path.parents
+
+
+# 12. Only `periods` of the spec options reaches `apply_controls`; the rest are for the spec.
+class _StrictCase(_PeriodCase):
+    """A deck writer that, like Johansen's, hands what it does not know to a function without
+    `**kwargs`."""
+
+    def apply_controls(self, controls, *, output_dir, periods: int = 1):
+        self.apply_options.append({"periods": periods})
+        return VectorCase.apply_controls(self, controls, output_dir=output_dir)
+
+    def control_spec(self, *, periods: int = 1, min_rate: float = 0.0, **_):
+        return box(2 * periods, lower=min_rate)
+
+
+def test_a_spec_only_option_does_not_reach_a_strict_deck_writer(tmp_path):
+    from runsim.optimize import optimize
+
+    case = _StrictCase()
+    result = optimize(
+        case,
+        FunctionSimulator(lambda x: run(np.full(11, float(x.sum())))),
+        output_dir=str(tmp_path),
+        backend="scipy",
+        objective=WeightedObjective(
+            [(1.0, MisfitTerm("m", "WOPR", observed(np.zeros(11)), well="P1"))]
+        ),
+        spec_options={"periods": 2, "min_rate": 0.1},
+        backend_options={"method": "Powell", "max_evaluations": 5},
+    )
+
+    assert result.spec.size == 4
+    assert result.spec.lower.min() == pytest.approx(0.1), "the spec did not get its option"
+    # A strict writer raises TypeError on an option it does not take, before it records anything.
+    assert case.apply_options and {o["periods"] for o in case.apply_options} == {2}
+
+
+# 13. The checkpoint sits where the evaluations do, however the directory was written.
+def test_a_relative_output_directory_gets_its_checkpoint_beside_the_runs(tmp_path, monkeypatch):
+    from runsim_agent.work import run_setup_optimization
+
+    import runsim.optimize as optimize_module
+    from tests.test_optimize_recovery import full_setup
+
+    seen: dict = {}
+
+    class Stop(Exception):
+        pass
+
+    def fake_run_setup(setup, **kwargs):
+        seen.update(kwargs)
+        raise Stop
+
+    monkeypatch.setattr(optimize_module, "run_setup", fake_run_setup)
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(Stop):
+        run_setup_optimization({"setup": full_setup().to_dict(), "output_dir": "job/../job"})
+
+    assert seen["cache"].path == (tmp_path / "job" / "checkpoint.jsonl").resolve()
+
+
+# 14. A deck's digest is not recomputed for a file that has not changed, and a huge file is hashed
+#     in full but not read for nested includes.
+def test_the_deck_digest_is_not_recomputed_for_an_unchanged_deck(tmp_path, monkeypatch):
+    import runsim.io.grdecl as grdecl
+    from tests.test_optimize_recovery import full_setup
+
+    (tmp_path / "PERM.INC").write_text("PERMX\n 100 /\n")
+    deck = tmp_path / "FIELD.DATA"
+    deck.write_text("GRID\nINCLUDE\n  'PERM.INC' /\n")
+    setup = full_setup(deck=str(deck))
+    setup.signature()  # fills the cache
+
+    calls: list = []
+    real = grdecl.include_files
+    monkeypatch.setattr(grdecl, "include_files", lambda p: calls.append(p) or real(p))
+    setup.signature()
+    setup.signature()
+
+    assert calls == [], f"an unchanged deck was read again: {calls}"
+
+
+def test_a_huge_include_is_hashed_whole_but_not_scanned_for_nested_includes(tmp_path, monkeypatch):
+    import runsim.optimize.setup as setup_module
+    from tests.test_optimize_recovery import full_setup
+
+    monkeypatch.setattr(setup_module, "_SCAN_LIMIT_BYTES", 40)
+    big = tmp_path / "BIG.INC"
+    big.write_text("PORO\n" + "0.2 " * 100 + "/\n")
+    deck = tmp_path / "FIELD.DATA"
+    deck.write_text("GRID\nINCLUDE\n  'BIG.INC' /\n")
+    before = full_setup(deck=str(deck)).signature()
+
+    big.write_text("PORO\n" + "0.3 " * 100 + "/\n")
+    assert full_setup(deck=str(deck)).signature() != before, "a changed huge include was missed"
+
+
+# 15. A deck path means the same file to `validate_setup` and to the job it starts.
+def test_a_relative_deck_path_signs_like_its_absolute_form(tmp_path, monkeypatch):
+    from tests.test_optimize_recovery import full_setup
+
+    deck = tmp_path / "FIELD.DATA"
+    deck.write_text("GRID\n")
+    monkeypatch.chdir(tmp_path)
+
+    assert full_setup(deck="FIELD.DATA").signature() == full_setup(deck=str(deck)).signature()
+
+
+def test_a_setup_job_is_given_an_absolute_deck_path(tmp_path, monkeypatch):
+    from runsim_agent.schemas import SetupRequest
+    from runsim_agent.tools import start_setup_optimization
+
+    from runsim.simulators.opm import OPMFlow
+    from tests.test_optimize_recovery import full_setup
+
+    class Jobs:
+        def submit(self, kind, entrypoint, payload, **kwargs):
+            self.payload = payload
+            return "submitted"
+
+    (tmp_path / "FIELD.DATA").write_text("GRID\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(OPMFlow, "readiness", lambda self: (True, ""))
+    jobs = Jobs()
+    request = SetupRequest(
+        setup=full_setup(deck="FIELD.DATA").to_dict(), output_dir=str(tmp_path / "out")
+    )
+
+    start_setup_optimization(request, jobs=jobs)
+
+    assert jobs.payload["setup"]["deck"] == str((tmp_path / "FIELD.DATA").resolve())

@@ -19,34 +19,70 @@ __all__ = ["OptimizationSetup"]
 MODES = ("production", "history_match")
 
 
-def _deck_digest(deck: str) -> str | None:
-    """A hash of the deck's text and of every INCLUDE file it pulls in, followed through nested
-    includes. ``None`` when the deck is not a readable file (a setup is validated, and its
-    signature asked for, before the deck always exists); an include that cannot be read counts as
-    its own value, so a file that appears later changes the digest."""
-    import hashlib
+#: A file larger than this is hashed whole but not read again for nested ``INCLUDE`` records: the
+#: bulk-data includes of a real field run to hundreds of MB and hold arrays, not further includes.
+_SCAN_LIMIT_BYTES = 8 * 1024 * 1024
+
+#: ``(path, size, mtime_ns) -> (sha256, nested includes)``: a file that has not changed is not read
+#: again, however many times a setup's signature is asked for.
+_FILE_CACHE: dict[tuple[str, int, int], tuple[str, tuple[Any, ...]]] = {}
+
+
+def _resolved(deck: str) -> Any:
     from pathlib import Path
+
+    return Path(deck).expanduser().resolve()
+
+
+def _file_entry(path: Any) -> tuple[str, tuple[Any, ...]] | None:
+    """The SHA-256 of a file and the includes it names, or ``None`` when it cannot be read."""
+    import hashlib
 
     from runsim.io.grdecl import include_files
 
-    start = Path(deck).expanduser()
+    try:
+        info = path.stat()
+        key = (str(path), info.st_size, info.st_mtime_ns)
+        if key in _FILE_CACHE:
+            return _FILE_CACHE[key]
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:  # in chunks: an include can be hundreds of MB
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(chunk)
+        nested = tuple(include_files(path)) if info.st_size <= _SCAN_LIMIT_BYTES else ()
+    except OSError:
+        return None
+    _FILE_CACHE[key] = (digest.hexdigest(), nested)
+    return _FILE_CACHE[key]
+
+
+def _deck_digest(deck: str) -> str | None:
+    """A hash of the deck's text and of every INCLUDE file it pulls in, followed through nested
+    includes (not into a file over ``_SCAN_LIMIT_BYTES``, which is hashed but not scanned).
+    ``None`` when the deck is not a readable file (a setup is validated, and its signature asked
+    for, before the deck always exists); an include that cannot be read counts as its own value,
+    so a file that appears later changes the digest. A relative path means the one it resolves to
+    from the current directory."""
+    import hashlib
+
+    start = _resolved(deck)
     if not start.is_file():
         return None
     digest = hashlib.sha256()
-    seen: set[Path] = set()
-    pending = [start.resolve()]
+    seen: set[Any] = set()
+    pending = [start]
     while pending:
         path = pending.pop(0)
         if path in seen:
             continue
         seen.add(path)
-        digest.update(str(path.name).encode())
-        try:
-            digest.update(path.read_bytes())
-        except OSError:
+        entry = _file_entry(path)
+        digest.update(path.name.encode())
+        if entry is None:
             digest.update(b"<unreadable>")
             continue
-        pending.extend(include_files(path))
+        digest.update(entry[0].encode())
+        pending.extend(entry[1])
     return digest.hexdigest()[:16]
 
 
@@ -134,7 +170,7 @@ class OptimizationSetup:
         return signature_of(
             self.parameters.to_control_spec(),
             self.objective.to_dict(),
-            deck=self.deck,
+            deck=str(_resolved(self.deck)),
             deck_contents=_deck_digest(self.deck),
             simulator=self.simulator,
             mode=self.mode,
