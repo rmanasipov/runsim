@@ -234,7 +234,11 @@ class OptimizationSetup:
                 f"{', '.join(OPTIMIZERS)}."
             )
         evaluations = self.budget.get("max_evaluations")
-        if evaluations is None or evaluations < 2:
+        if (
+            isinstance(evaluations, bool)
+            or not isinstance(evaluations, int | float)
+            or evaluations < 2
+        ):
             problems.append(
                 "max_evaluations must be at least 2 (the baseline and one candidate), not "
                 f"{evaluations!r}."

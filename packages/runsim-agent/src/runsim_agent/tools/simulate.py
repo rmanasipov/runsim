@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
-from runsim_agent.jobs import JobStore
+from runsim_agent.jobs import JobStore, absolute_path
 from runsim_agent.schemas import Job, SimulationRequest
 
 __all__ = ["prepare_case_deck", "start_simulation"]
@@ -49,7 +49,7 @@ def start_simulation(request: SimulationRequest, *, jobs: JobStore) -> Job:
     """
     from runsim.simulators import make_simulator
 
-    deck = Path(request.deck).expanduser()
+    deck = Path(absolute_path(request.deck))
     if not deck.is_file():
         raise FileNotFoundError(f"no deck at {deck}")
 
@@ -62,9 +62,10 @@ def start_simulation(request: SimulationRequest, *, jobs: JobStore) -> Job:
             f"{request.simulator} cannot run here: {reason}. catalog() lists what can."
         )
 
-    out = Path(request.output_dir).expanduser() if request.output_dir else deck.parent / "out"
+    out = Path(absolute_path(request.output_dir)) if request.output_dir else deck.parent / "out"
 
     payload = request.model_dump()
+    payload["deck"] = str(deck)
     payload["output_dir"] = str(out)
     return jobs.submit(
         "simulation",

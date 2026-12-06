@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 from runsim.io.results import RunResult
-from runsim.io.summary import SummaryData
+from runsim.io.summary import SummaryData, eclipse_path
 from runsim.simulators.base import Simulator
 
 __all__ = ["OpenDarts"]
@@ -198,7 +198,9 @@ class OpenDarts(Simulator):
         ok = proc.returncode == 0
         base = output_dir / deck_file.stem
         loader = None
-        if ok and (base.with_suffix(".SMSPEC").exists() or base.with_suffix(".UNSMRY").exists()):
+        if ok and (
+            eclipse_path(base, ".SMSPEC").exists() or eclipse_path(base, ".UNSMRY").exists()
+        ):
             loader = lambda: SummaryData.from_eclipse(base)  # noqa: E731
 
         message = ""

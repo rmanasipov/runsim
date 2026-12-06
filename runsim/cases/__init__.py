@@ -178,7 +178,11 @@ def run_case(
         # Options the case itself needs from this simulator -- SPE11-A does not
         # converge on OPM Flow without the benchmark's flags, and they are
         # command-line options with nowhere in a deck to live.
-        extra = case.simulator_options(sim_name) if case is not None else {}
+        extra = (
+            case.simulator_options(getattr(simulator, "id", "") or sim_name)
+            if case is not None
+            else {}
+        )
         results.append(
             simulator.simulate(
                 deck_path, output_dir / "runs" / name / sim_name, case_name=name, **extra

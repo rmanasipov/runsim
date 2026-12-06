@@ -68,6 +68,27 @@ def _vector_kind(keyword: str) -> str:
     return letter if letter in VECTOR_KINDS else "?"
 
 
+#: What a deck or an output file of an Eclipse-format run ends in. Only these are removed from a
+#: base path: a deck called ``run.v2`` has the stem ``run.v2``, not ``run``.
+_ECLIPSE_EXTENSIONS = frozenset(
+    {".DATA", ".SMSPEC", ".UNSMRY", ".ESMRY", ".PRT", ".INIT", ".EGRID", ".UNRST", ".DBG", ".INFO"}
+)
+
+
+def eclipse_path(base: str | Path, extension: str) -> Path:
+    """The file ``base`` + ``extension``, keeping any dot already in the base name
+    (``Path.with_suffix`` would replace the ``.v2`` of ``run.v2``)."""
+    base = Path(base)
+    return base.parent / f"{base.name}{extension}"
+
+
+def _strip_eclipse_extension(base: str | Path) -> Path:
+    base = Path(base)
+    if base.suffix.upper() in _ECLIPSE_EXTENSIONS:
+        return base.with_suffix("")
+    return base
+
+
 class SummaryData:
     """Field and well time series from a finished simulation.
 
@@ -116,8 +137,7 @@ class SummaryData:
         """Read an Eclipse summary written by OPM Flow (``.SMSPEC``/``.UNSMRY``)."""
         from resdata.summary import Summary  # imported lazily: optional dependency
 
-        base_path = str(Path(base_path).with_suffix(""))
-        summary = Summary(base_path)
+        summary = Summary(str(_strip_eclipse_extension(base_path)))
 
         days = np.asarray(summary.days, dtype=float)
         field: dict[str, np.ndarray] = {}

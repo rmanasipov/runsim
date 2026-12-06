@@ -16,6 +16,7 @@ Objectives are always **maximised**; backends that minimise negate internally.
 
 from __future__ import annotations
 
+import inspect
 import math
 import shutil
 import threading
@@ -232,6 +233,15 @@ class CaseLike(Protocol):
 
 
 # ── Running one candidate ────────────────────────────────────────────────
+
+
+def _accepts_context(function: Callable[..., Any]) -> bool:
+    """Whether ``function`` takes the run context as keyword arguments (``**context``)."""
+    try:
+        parameters = inspect.signature(function).parameters.values()
+    except (TypeError, ValueError):
+        return True
+    return any(p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters)
 
 
 @dataclass
@@ -517,7 +527,10 @@ class OptimizationProblem:
         try:
             deck = self.case.apply_controls(controls, output_dir=run_dir, **self.case_options)
             run = self.simulator.simulate(
-                deck, run_dir / "out", case_name=f"{self.case.name}:{label}"
+                deck,
+                run_dir / "out",
+                case_name=f"{self.case.name}:{label}",
+                **self._simulator_options(),
             )
         except Exception as exc:  # noqa: BLE001 -- a bad candidate is data, not a crash
             evaluation = Evaluation(
@@ -528,6 +541,8 @@ class OptimizationProblem:
                 wall_time=time.perf_counter() - start,
                 message=f"{type(exc).__name__}: {exc}",
             )
+            if not self.keep_runs:
+                shutil.rmtree(run_dir, ignore_errors=True)
             return evaluation
 
         values: dict[str, float] = {}
@@ -543,12 +558,12 @@ class OptimizationProblem:
                     values[extra.name] = float(extra(summary, **context))
                 breakdown = getattr(self.objective, "breakdown", None)
                 if breakdown is not None:
-                    try:
-                        terms = dict(breakdown(summary, **context))
-                    except TypeError:
-                        terms = dict(
-                            breakdown(summary)
-                        )  # an older objective whose breakdown takes no context
+                    # An older objective's breakdown takes no context: tell that from a TypeError
+                    # raised inside one that does, which must not be called a second time.
+                    takes_context = _accepts_context(breakdown)
+                    terms = dict(
+                        breakdown(summary, **context) if takes_context else breakdown(summary)
+                    )
                 if not math.isfinite(value):
                     bad_terms = [k for k, v in terms.items() if not math.isfinite(v)]
                     reason = "NaN" if math.isnan(value) else "not finite"
@@ -581,6 +596,15 @@ class OptimizationProblem:
         if not self.keep_runs:
             shutil.rmtree(run_dir, ignore_errors=True)
         return evaluation
+
+    def _simulator_options(self) -> dict[str, Any]:
+        """What the case needs from this simulator, as ``simulate`` keywords: the benchmark flags
+        a case such as SPE11-A cannot converge without (see ``Case.simulator_options``)."""
+        options = getattr(self.case, "simulator_options", None)
+        if options is None:
+            return {}
+        name = getattr(self.simulator, "id", "") or getattr(self.simulator, "name", "")
+        return dict(options(str(name)))
 
     def evaluate_value(self, controls: np.ndarray) -> float:
         """:meth:`evaluate` reduced to its objective value."""

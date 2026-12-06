@@ -103,7 +103,7 @@ def build_toolset(*, jobs: JobStore | None = None) -> list[Any]:
         return store.list(limit=limit)
 
     def cancel_job(job_id: str) -> Job:
-        """Ask a job to stop. A simulator already running is left to finish."""
+        """Stop a job. The job's whole process group is signalled, so a simulator it started stops too."""
         return store.cancel(job_id)
 
     tools += [Tool(job_status), Tool(list_jobs), Tool(cancel_job)]

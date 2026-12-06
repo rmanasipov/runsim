@@ -701,9 +701,9 @@ class WeightedObjective:
         """Plain-words remarks on a run: for each misfit term that could compare only some of its
         observed points, how many."""
         out = []
-        for _, term in self.terms:
+        for weight, term in self.terms:
             coverage = getattr(term, "coverage", None)
-            if coverage is None:
+            if weight == 0 or coverage is None:
                 continue
             used, total = coverage(summary, **context)
             if 0 < used < total:
@@ -711,8 +711,17 @@ class WeightedObjective:
         return out
 
     def breakdown(self, summary: SummaryData, **context: Any) -> dict[str, float]:
-        """Each term's own (unweighted) value."""
-        return {term.id: float(term.value(summary, **context)) for _, term in self.terms}
+        """Each term's own (unweighted) value. A term with weight 0 is not part of the objective,
+        so one that cannot be evaluated is reported as NaN rather than failing the whole run."""
+        out: dict[str, float] = {}
+        for weight, term in self.terms:
+            try:
+                out[term.id] = float(term.value(summary, **context))
+            except Exception:  # noqa: BLE001 -- only a term the objective does not use may fail
+                if weight != 0:
+                    raise
+                out[term.id] = math.nan
+        return out
 
     def to_dict(self) -> dict[str, Any]:
         return {

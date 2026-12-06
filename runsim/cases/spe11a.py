@@ -916,7 +916,13 @@ class Spe11aCase(Case):
 
     def simulator_options(self, simulator: str) -> dict[str, Any]:
         """:data:`OPM_FLAGS` for OPM Flow, nothing for the others."""
-        return dict(OPM_FLAGS) if "opm" in simulator.lower() else {}
+        from runsim.simulators import canonical_name
+
+        try:
+            canonical = canonical_name(simulator)
+        except ValueError:
+            return {}
+        return dict(OPM_FLAGS) if canonical == "opm-flow" else {}
 
     # ── Optimizing ───────────────────────────────────────────────────────
 

@@ -175,8 +175,12 @@ class RunStore:
         self.root = Path(root).expanduser().resolve()
 
     def path(self, name: str) -> Path:
-        """Where a run by this name lives. Names may contain ``/``."""
-        return self.root / name
+        """Where a run by this name lives. Names may contain ``/`` (``opm/stage-1``) but may not
+        lead out of the store: a name that resolves outside the root raises ``ValueError``."""
+        path = (self.root / name).resolve()
+        if path == self.root or self.root not in path.parents:
+            raise ValueError(f"run name {name!r} is not inside the store at {self.root}")
+        return path
 
     def has(self, name: str) -> bool:
         """True when a complete run is stored under ``name``."""

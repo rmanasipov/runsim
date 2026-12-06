@@ -12,7 +12,7 @@ from typing import Any
 
 from runsim.config import REPO_ROOT
 from runsim.io.results import RunResult
-from runsim.io.summary import SummaryData
+from runsim.io.summary import SummaryData, eclipse_path
 from runsim.simulators.base import Simulator, find_in_paths, find_on_path
 
 #: "Simulation time:   38.66 s" in the end-of-run report.
@@ -363,7 +363,9 @@ class OPMFlow(Simulator):
 
         base = output_dir / deck_file.stem
         loader = None
-        if ok and (base.with_suffix(".SMSPEC").exists() or base.with_suffix(".ESMRY").exists()):
+        if ok and (
+            eclipse_path(base, ".SMSPEC").exists() or eclipse_path(base, ".ESMRY").exists()
+        ):
             loader = lambda: SummaryData.from_eclipse(base)  # noqa: E731
 
         message = ""
@@ -371,8 +373,8 @@ class OPMFlow(Simulator):
             tail = (proc.stderr or stdout).strip().splitlines()[-5:]
             message = " | ".join(line.strip() for line in tail) or f"exit {proc.returncode}"
 
-        unconverged, time_steps = convergence_counts(base.with_suffix(".PRT")) if ok else (0, 0)
-        log_name = base.with_suffix(".PRT").name
+        unconverged, time_steps = convergence_counts(eclipse_path(base, ".PRT")) if ok else (0, 0)
+        log_name = eclipse_path(base, ".PRT").name
         if unconverged and unconverged == time_steps:
             # Not one step converged: what is in the output files is whatever the
             # last Newton iterate was, so there is no answer to hand back. `ok`

@@ -59,6 +59,12 @@ __all__ = ["JobStore", "default_jobs_dir"]
 HARD_DEADLINE_FACTOR = 1.2
 
 
+def absolute_path(value: str | Path) -> str:
+    """``value`` as an absolute path. A job runs in its own folder, so a relative path in its
+    request would name a different file there than it did to the tool that checked it."""
+    return str(Path(value).expanduser().resolve())
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 

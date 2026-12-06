@@ -117,7 +117,7 @@ class DuMux(Simulator):
         import time
 
         from runsim.io.results import RunResult
-        from runsim.io.summary import SummaryData
+        from runsim.io.summary import SummaryData, eclipse_path
 
         deck_file = Path(deck_file).expanduser().resolve()
         output_dir = Path(output_dir).expanduser().resolve()
@@ -162,7 +162,7 @@ class DuMux(Simulator):
 
         base = output_dir / deck_file.stem
         loader = None
-        if base.with_suffix(".SMSPEC").exists() or base.with_suffix(".UNSMRY").exists():
+        if eclipse_path(base, ".SMSPEC").exists() or eclipse_path(base, ".UNSMRY").exists():
             loader = lambda: SummaryData.from_eclipse(base)  # noqa: E731
 
         return RunResult(

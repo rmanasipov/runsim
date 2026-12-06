@@ -72,7 +72,13 @@ def _all_unavailable(reason: str) -> dict[str, dict]:
     from runsim.simulators import SIMULATORS
 
     return {
-        name: {"id": name, "version": "", "available": False, "reason": reason}
+        name: {
+            "id": name,
+            "version": "",
+            "available": False,
+            "reason": reason,
+            "probe_failed": True,
+        }
         for name in SIMULATORS
     }
 
@@ -92,7 +98,9 @@ def list_simulators(refresh: bool = False) -> list[SimulatorInfo]:
         return list(_SIMULATOR_CACHE)
 
     out = []
+    probe_failed = False
     for name, row in _probe_simulators().items():
+        probe_failed = probe_failed or bool(row.get("probe_failed"))
         # `available` is the backend's own verdict now: Simulator.readiness()
         # checks that the container engine is actually running, rather than the
         # tool layer guessing from the shape of a version string.
@@ -108,7 +116,10 @@ def list_simulators(refresh: bool = False) -> list[SimulatorInfo]:
                 needs_main_thread=bool(row.get("needs_main_thread")),
             )
         )
-    _SIMULATOR_CACHE = out
+    # A probe that timed out or crashed says nothing about the machine: caching its "nothing is
+    # installed" would hold until the process ends, so the next call asks again.
+    if not probe_failed:
+        _SIMULATOR_CACHE = out
     return list(out)
 
 

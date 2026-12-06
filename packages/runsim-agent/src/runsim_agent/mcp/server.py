@@ -154,10 +154,10 @@ def build_server(*, jobs: JobStore | None = None, name: str = "runsim") -> Any:
 
     @server.tool
     def cancel_job(job_id: str) -> Job:
-        """Ask a job to stop.
+        """Stop a job.
 
-        Co-operative: a simulator already running in a subprocess is left to
-        finish, and the job's `detail` says so.
+        The job's whole process group is signalled (SIGTERM, then SIGKILL), so a
+        simulator it started stops with it; the job's `detail` says what was done.
         """
         return store.cancel(job_id)
 

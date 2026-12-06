@@ -16,10 +16,9 @@ runsim yet, so no tool here pretends to do it.
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
-from runsim_agent.jobs import JobStore
+from runsim_agent.jobs import JobStore, absolute_path
 from runsim_agent.schemas import (
     Job,
     OptimizationRequest,
@@ -91,11 +90,13 @@ def start_optimization(request: OptimizationRequest, *, jobs: JobStore) -> Job:
             f"{request.simulator} cannot run here: {reason}. catalog() lists what can."
         )
 
+    payload = _with_absolute_paths(request.model_dump())
+
     return jobs.submit(
         "optimization",
         "runsim_agent.work:run_optimization",
-        request.model_dump(),
-        output_dir=request.output_dir,
+        payload,
+        output_dir=payload["output_dir"],
         detail=f"{request.backend} on {request.case} with {request.simulator}",
     )
 
@@ -126,20 +127,28 @@ def start_setup_optimization(request: SetupRequest, *, jobs: JobStore) -> Job:
 
     # The job runs in its own folder, so a relative deck path would mean another file there than
     # it did for validate_setup, and the signature the report gave would not be the job's.
-    payload = request.model_dump()
-    payload["setup"] = {**payload["setup"], "deck": str(Path(built.deck).expanduser().resolve())}
+    payload = _with_absolute_paths(request.model_dump())
+    payload["setup"] = {**payload["setup"], "deck": absolute_path(built.deck)}
 
     return jobs.submit(
         "optimization",
         "runsim_agent.work:run_setup_optimization",
         payload,
-        output_dir=request.output_dir,
+        output_dir=payload["output_dir"],
         detail=f"{built.optimiser.get('name')} on {built.name}, "
         f"{report.n_parameters} parameters, deck {built.deck}",
         # The soft stop is inside the search; this is what lets the store kill a
         # job that outruns the budget anyway.
         budget_minutes=built.budget.get("max_minutes"),
     )
+
+
+def _with_absolute_paths(payload: dict[str, Any]) -> dict[str, Any]:
+    """The request's output directory and store, made absolute for the job."""
+    for key in ("output_dir", "store"):
+        if payload.get(key):
+            payload[key] = absolute_path(payload[key])
+    return payload
 
 
 def list_runs(store: str) -> list[RunRecord]:
