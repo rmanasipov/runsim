@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 #
-# install-docker.sh -- Install OPM Flow via Docker
+# install-docker.sh -- Install OPM Flow as a container image
 #
-# Pulls the OPM releases image, creates a flow wrapper script in the venv,
-# and optionally runs a quick validation with SPE1.
+# Works with Podman (preferred) or Docker. Pulls the OPM releases image,
+# writes the `flow-docker` wrapper into the venv, and optionally runs a quick
+# validation with SPE1.
 #
 # Usage:
 #   ./simulators/opm/install-docker.sh                    # Install only
@@ -11,11 +12,15 @@
 #   ./simulators/opm/install-docker.sh --test-all         # Install + run all test cases
 #   ./simulators/opm/install-docker.sh --dir /path/to/dir # Use custom opm-repos directory
 #
+# Environment:
+#   RUNSIM_CONTAINER_ENGINE   force `podman` or `docker`
+#   RUNSIM_OPM_IMAGE          override the image
+#
 set -uo pipefail
 
 source "$(cd "$(dirname "$0")/.." && pwd)/common.sh"
 
-OPM_IMAGE="openporousmedia/opmreleases:latest"
+OPM_IMAGE="${RUNSIM_OPM_IMAGE:-docker.io/openporousmedia/opmreleases:latest}"
 OPM_REPOS_DIR="${PROJECT_ROOT}/opm-repos"  # default: parent directory
 
 RUN_TEST=""
@@ -43,69 +48,30 @@ DATA_DIR="${OPM_REPOS_DIR}/opm-data-master"
 DATA_ZIP="${OPM_REPOS_DIR}/opm-data-master.zip"
 
 # ── Pre-flight ─────────────────────────────────────────────────────────
-if ! command -v docker &>/dev/null; then
-    err "Docker is not installed."
-    err "Install Docker Desktop from: https://www.docker.com/products/docker-desktop/"
-    exit 1
-fi
+info "━━━ OPM container installation ━━━"
 
-if ! docker info &>/dev/null; then
-    err "Docker daemon is not running. Start Docker Desktop and try again."
+if ! container_ready; then
+    container_engine_hint
     exit 1
 fi
+ENGINE="$(container_engine)"
+ok "Container engine: ${ENGINE}"
 
 # ── Pull image ─────────────────────────────────────────────────────────
-info "━━━ OPM Docker Installation ━━━"
-
-if ! docker image inspect "$OPM_IMAGE" &>/dev/null; then
+if ! "$ENGINE" image exists "$OPM_IMAGE" 2>/dev/null \
+     && ! "$ENGINE" image inspect "$OPM_IMAGE" &>/dev/null; then
     info "Pulling ${OPM_IMAGE}..."
-    docker pull "$OPM_IMAGE"
+    "$ENGINE" pull "$OPM_IMAGE" || exit 1
     ok "Image pulled."
 else
     ok "Image already available."
 fi
 
-# Show version
-VERSION=$(docker run --rm "$OPM_IMAGE" flow --version 2>/dev/null || echo "unknown")
+VERSION=$("$ENGINE" run --rm "$OPM_IMAGE" flow --version 2>/dev/null || echo "unknown")
 ok "OPM Flow version: $VERSION"
 
-# ── Create flow wrappers ──────────────────────────────────────────────
-if [ -d "$VENV_DIR" ]; then
-    # Create persistent Docker wrapper
-    cat > "$VENV_DIR/bin/flow-docker" << 'FLOW_WRAPPER'
-#!/usr/bin/env bash
-# Docker wrapper for OPM Flow
-OPM_IMAGE="openporousmedia/opmreleases:latest"
-CWD="$(pwd)"
-MOUNT_ROOT="$CWD"
-for _ in 1 2 3 4; do
-    PARENT="$(dirname "$MOUNT_ROOT")"
-    [ "$PARENT" = "$MOUNT_ROOT" ] && break
-    MOUNT_ROOT="$PARENT"
-done
-ARGS=()
-for arg in "$@"; do
-    if [[ "$arg" == --output-dir=* ]]; then
-        DIR="${arg#--output-dir=}"
-        [[ "$DIR" != /* ]] && DIR="$CWD/$DIR"
-        ARGS+=("--output-dir=/work${DIR#$MOUNT_ROOT}")
-    elif [[ "$arg" == *.DATA ]]; then
-        FILE="$arg"
-        [[ "$FILE" != /* ]] && FILE="$CWD/$FILE"
-        ARGS+=("/work${FILE#$MOUNT_ROOT}")
-    else
-        ARGS+=("$arg")
-    fi
-done
-REL_CWD="${CWD#$MOUNT_ROOT}"
-[ -z "$REL_CWD" ] && REL_CWD="/"
-exec docker run --rm -v "$MOUNT_ROOT:/work" -w "/work${REL_CWD}" "$OPM_IMAGE" flow "${ARGS[@]}"
-FLOW_WRAPPER
-    chmod +x "$VENV_DIR/bin/flow-docker"
-    ok "flow-docker wrapper created"
-else
-    warn "No .venv found. Run simulators/setup_env.sh first."
-fi
+# ── Create the flow-docker wrapper ────────────────────────────────────
+bash "${SIMULATORS_DIR}/opm/write-wrapper.sh"
 
 # ── Download/extract test data ────────────────────────────────────────
 if [ ! -d "$DATA_DIR" ]; then
@@ -134,11 +100,8 @@ run_test() {
     local outdir="${PROJECT_ROOT}/output/${name}"
     mkdir -p "$outdir"
     info "  Running $name..."
-    if docker run --rm \
-        -v "$PROJECT_ROOT:/shared_host" \
-        "$OPM_IMAGE" \
-        flow --output-dir="/shared_host/output/${name}" \
-        "/shared_host/${deck#$PROJECT_ROOT/}" >/dev/null 2>&1; then
+    if "$ENGINE" run --rm -v "$PROJECT_ROOT:$PROJECT_ROOT" -w "$(dirname "$deck")" \
+        "$OPM_IMAGE" flow --output-dir="$outdir" "$deck" >/dev/null 2>&1; then
         ok "  $name passed"
         return 0
     else
@@ -180,4 +143,4 @@ case "$RUN_TEST" in
 esac
 
 echo ""
-ok "OPM Docker installation complete."
+ok "OPM container installation complete (engine: ${ENGINE})."

@@ -17,6 +17,12 @@ set -uo pipefail
 
 source "$(cd "$(dirname "$0")/.." && pwd)/common.sh"
 
+# macOS: JutulDarcy pulls in HYPRE_jll, whose bundled libomp collides with the
+# libomp already linked into a Homebrew-installed Julia. Without this the
+# JutulDarcy precompile aborts with "OMP: Error #15 ... already initialized".
+# runsim/jutuldarcy.py sets the same variable before importing juliacall.
+export KMP_DUPLICATE_LIB_OK="${KMP_DUPLICATE_LIB_OK:-TRUE}"
+
 MODE="python"   # default: Python mode
 RUN_TEST=false
 REBUILD=false
@@ -73,11 +79,14 @@ install_python_mode() {
         info "Installing jutuldarcy via pip..."
         "$PIP" install jutuldarcy -q 2>&1 | tail -3
     fi
-    if "$PYTHON" -c "import jutuldarcy" 2>/dev/null; then
+    # First import triggers juliapkg: it installs and precompiles the Julia
+    # side (JutulDarcy.jl, Jutul.jl, HYPRE, ...). Several minutes, once.
+    info "Resolving the Julia environment (first run takes several minutes)..."
+    if "$PYTHON" -c "import jutuldarcy" 2>&1 | tail -5; then
         ok "jutuldarcy installed successfully."
     else
         err "jutuldarcy installation failed."
-        info "Try manually: $PIP install jutuldarcy"
+        info "Try manually: KMP_DUPLICATE_LIB_OK=TRUE $PYTHON -c 'import jutuldarcy'"
         info "Or check: https://github.com/sintefmath/PyJutulDarcy"
         return 1
     fi
@@ -192,7 +201,7 @@ if [ "$RUN_TEST" = true ]; then
 from jutuldarcy import simulate_data_file
 print('jutuldarcy imported OK')
 print('simulate_data_file function available')
-" 2>/dev/null; then
+"; then
             ok "Python mode: working"
         else
             err "Python mode: import failed"

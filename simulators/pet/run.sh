@@ -19,7 +19,13 @@ set -uo pipefail
 
 source "$(cd "$(dirname "$0")/.." && pwd)/common.sh"
 
-EXAMPLES_DIR="${PROJECT_ROOT}/pet-repos/Examples-main"
+EXAMPLES_REPO="${PROJECT_ROOT}/pet-repos/Examples-main"
+# Upstream moved the example cases under src/ ; keep working with either layout.
+if [ -d "${EXAMPLES_REPO}/src" ]; then
+    EXAMPLES_DIR="${EXAMPLES_REPO}/src"
+else
+    EXAMPLES_DIR="${EXAMPLES_REPO}"
+fi
 
 # ── Example registry ──────────────────────────────────────────────────
 # Format: "name|type|simulator|run_script|needs_datagen|subcases"
@@ -107,6 +113,7 @@ while [ $# -gt 0 ]; do
             echo "  --clean, -c            Clean previous outputs before running"
             echo "  --variant, -v NAME     Select variant (e.g., bhp or rate for 3SpotRobust)"
             echo "  --simulator, -s MODE   Choose simulator: flow (native, default), flow-docker"
+            echo "                         (flow-docker uses Podman or Docker, whichever is available)"
             echo "  --help, -h             Show this help"
             exit 0
             ;;
@@ -175,12 +182,13 @@ if ! "$PYTHON" -c "import pipt" 2>/dev/null; then
     exit 1
 fi
 
-# Check Docker for flow-based examples when using docker mode
+# Check the container engine for flow-based examples when using container mode
 if [ "$EX_SIM" = "flow" ] && [ "$SIMULATOR" = "flow-docker" ]; then
-    if ! command -v docker &>/dev/null || ! docker info &>/dev/null 2>&1; then
-        err "Docker is required for flow-docker mode but is not running."
+    if ! container_ready; then
+        container_engine_hint
         exit 1
     fi
+    info "Container engine: $(container_engine)"
 fi
 
 # ── Clean previous outputs ────────────────────────────────────────────

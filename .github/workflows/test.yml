@@ -26,8 +26,10 @@ jobs:
       - name: Set up Python ${{ matrix.python-version }}
         run: uv python install ${{ matrix.python-version }}
 
+      # The optional packages the tests read results, draw figures and run searches with. JutulDarcy
+      # (Julia) is left out: the tests that need it skip without it.
       - name: Install dependencies
-        run: uv sync --dev
+        run: uv sync --dev --extra results --extra plots --extra optimize --extra cma
 
       - name: Lint with ruff
         run: |
@@ -36,3 +38,21 @@ jobs:
 
       - name: Test with pytest
         run: uv run pytest
+
+  # The supported window is `fastmcp>=3.4,<5`. The project
+  # resolves 4.x, and an app that also installs `fastapi-mcp` resolves 3.x, so
+  # the lower end of the window is proved rather than assumed. Only the agent
+  # package depends on fastmcp, so only its tests run here.
+  fastmcp-3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Install dependencies
+        run: uv sync --dev --extra results
+
+      - name: Test the agent package against fastmcp 3.x
+        run: uv run --extra results --with 'fastmcp>=3.4,<4' pytest packages/runsim-agent

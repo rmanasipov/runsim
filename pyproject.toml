@@ -1,17 +1,75 @@
 [project]
 name = "runsim"
-version = "0.1.0"
+version = "0.2.0.dev0"
 description = "Unified interface for running reservoir simulators"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["numpy"]
 
+[project.optional-dependencies]
+# Reading Eclipse summary/restart output written by OPM Flow.
+results = ["resdata"]
+# Figures produced by runsim.viz and the example scripts.
+plots = ["matplotlib"]
+# 3-D grid and plume rendering (runsim.viz.grid3d). ResInsight exposes no gRPC on
+# macOS, so pyvista is how this project renders a grid.
+grid3d = ["pyvista"]
+# Running the notebooks under notebooks/.
+notebooks = ["matplotlib", "pandas", "ipykernel", "nbformat", "pyvista"]
+# JutulDarcy, which brings Julia along via juliacall.
+jutuldarcy = ["jutuldarcy"]
+# Evolutionary and multi-objective optimization backends.
+pymoo = ["pymoo"]
+# Everything the optimization interface can use, except PET and JutulDarcy
+# (both installed from source by simulators/*/install.sh).
+optimize = ["scipy", "pymoo"]
+# CMA-ES, nevergrad and optuna: more derivative-free optimizers for runsim.optimize.
+cma = ["cma"]
+nevergrad = ["nevergrad"]
+optuna = ["optuna", "cmaes"]
+# Reading observed data from .xlsx files.
+excel = ["openpyxl"]
+# DuMux and open-darts adapters and the Eclipse result writer.
+adapters = ["runsim-adapters"]
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+runsim-adapters = { workspace = true }
+runsim-agent = { workspace = true }
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+# The source archive is an allowlist: a checkout can hold files that are not for publication, and
+# hatchling does not read .git/info/exclude. README.md, LICENSE and this file are always added.
+# A new top-level path stays out until it is named here; tests/test_sdist.py checks the result.
+[tool.hatch.build.targets.sdist]
+only-include = [
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "THIRD_PARTY.md",
+    "examples",
+    "runsim",
+    "runsim.sh",
+    "simulators",
+    "tests",
+]
+
 [dependency-groups]
-dev = ["pytest", "ruff", "pre-commit"]
+# runsim-agent is a workspace member that depends on runsim, so it cannot be an
+# extra of runsim (that is a cycle). A dev group installs it for the test suite.
+dev = [
+    "pytest",
+    "ruff",
+    "pre-commit",
+    # The members, with the extras their test suites need: fastmcp and
+    # pydantic-ai come in through runsim-agent, not through runsim itself.
+    "runsim-agent[mcp,agent]",
+    "runsim-adapters",
+]
 
 [tool.ruff]
 target-version = "py311"
@@ -21,4 +79,4 @@ line-length = 99
 select = ["E", "F", "I", "UP"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "packages/runsim-adapters/tests", "packages/runsim-agent/tests"]

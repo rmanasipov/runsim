@@ -13,13 +13,41 @@ Open Porous Media Flow -- industry-standard open-source reservoir simulator for 
 
 ## Installation
 
-### Docker (recommended for quick start)
+### Container (recommended for quick start)
+
+Works with **Podman** (preferred) or Docker -- the engine is resolved at run
+time, so either is fine and switching needs no reinstall.
 
 ```bash
-./install-docker.sh              # Pull image + create flow-docker wrapper
+./install-docker.sh              # Pull image + create the flow-docker wrapper
 ./install-docker.sh --test       # + run SPE1 validation
 ./install-docker.sh --test-all   # + run all test cases (SPE1, SPE3, SPE9, Norne)
 ```
+
+Podman on macOS needs its VM running:
+
+```bash
+brew install podman
+podman machine init && podman machine start
+```
+
+The `openporousmedia/opmreleases` image is multi-arch, so it runs natively on
+Apple Silicon -- no Rosetta or QEMU emulation.
+
+#### The flow-docker wrapper
+
+`simulators/opm/write-wrapper.sh` generates `.venv/bin/flow-docker`. It keeps
+that historical name because PET and older scripts look it up by name, but it
+is engine-agnostic. Host paths are bind-mounted **1:1** inside the container,
+so decks, `INCLUDE` targets and `--output-dir` all work verbatim with no path
+rewriting. `$HOME` is mounted by default; any path referenced outside it gets
+its own mount.
+
+| variable | effect |
+|---|---|
+| `RUNSIM_CONTAINER_ENGINE` | Force `podman` or `docker` |
+| `RUNSIM_OPM_IMAGE` | Override the image |
+| `RUNSIM_MOUNT_ROOT` | Expose an extra host directory (default `$HOME`) |
 
 ### Native macOS build (recommended for performance)
 
