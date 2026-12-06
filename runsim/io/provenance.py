@@ -41,8 +41,10 @@ _INCLUDE = re.compile(r"^INCLUDE[^\n]*\n\s*'([^']+)'", re.MULTILINE)
 
 def _git(*args: str) -> str | None:
     """Run a git command in the repo, or return None when git is unavailable."""
-    from runsim.config import REPO_ROOT  # noqa: PLC0415
+    from runsim.config import REPO_ROOT, in_checkout  # noqa: PLC0415
 
+    if not in_checkout():  # site-packages is no repository; git there would answer for another one
+        return None
     try:
         out = subprocess.run(
             ["git", *args],

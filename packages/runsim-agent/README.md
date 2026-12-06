@@ -46,7 +46,7 @@ An OPM Flow run on Norne is about a minute; one optimisation stage is an hour. N
 call survives that, so `start_simulation` and `start_optimization` return a `Job` at once
 and the caller polls `job_status`.
 
-Jobs are one JSON file each under `$RUNSIM_JOBS_DIR` (default `<output>/jobs`), so they
+Jobs are one JSON file each under `$RUNSIM_JOBS_DIR` (default `<output>/jobs` in a checkout or when `RUNSIM_OUTPUT_DIR` is set, otherwise `jobs` in the per-user data directory), so they
 survive the server being restarted — which an MCP server on stdio is, routinely. The pid
 is recorded, so a job orphaned by a dead process reports `failed`, not `running` forever.
 

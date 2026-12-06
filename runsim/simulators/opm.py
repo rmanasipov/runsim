@@ -6,11 +6,12 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any
 
-from runsim.config import REPO_ROOT
+from runsim import config
 from runsim.io.results import RunResult
 from runsim.io.summary import SummaryData, eclipse_path
 from runsim.simulators.base import Simulator, find_in_paths, find_on_path
@@ -204,9 +205,15 @@ class OPMFlow(Simulator):
     def _find_executable(self) -> Path:
         """Search for the flow binary in common locations."""
         # Determine project paths relative to this file
-        project_dir = REPO_ROOT  # the runsim checkout
-        project_root = project_dir.parent  # its parent, holding opm-build/
-        venv_dir = project_dir / ".venv"
+        # In a checkout: its .venv, and an opm-build/ beside it. Installed: the environment runsim
+        # is installed in, never site-packages or the directory above it.
+        if config.in_checkout():
+            project_root = config.REPO_ROOT.parent  # holds opm-build/
+            venv_dir = config.REPO_ROOT / ".venv"
+            built = [project_root / "opm-build" / "opm-install" / "bin" / "flow"]
+        else:
+            venv_dir = Path(sys.prefix)
+            built = []
 
         if self.mode == "docker":
             candidates = [
@@ -219,7 +226,7 @@ class OPMFlow(Simulator):
             venv_flow = venv_dir / "bin" / "flow"
             candidates = [
                 *([] if _is_container_wrapper(venv_flow) else [venv_flow]),
-                project_root / "opm-build" / "opm-install" / "bin" / "flow",
+                *built,
             ]
 
         found = find_in_paths(*candidates)

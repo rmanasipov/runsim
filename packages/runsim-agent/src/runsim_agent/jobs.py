@@ -70,13 +70,10 @@ def _now() -> str:
 
 
 def default_jobs_dir() -> Path:
-    """Where jobs are kept: ``$RUNSIM_JOBS_DIR``, else ``<output>/jobs``."""
-    env = os.environ.get("RUNSIM_JOBS_DIR")
-    if env:
-        return Path(env)
-    from runsim.config import default_output_dir
+    """Where jobs are kept: ``$RUNSIM_JOBS_DIR``, else :func:`runsim.config.default_jobs_dir`."""
+    from runsim.config import default_jobs_dir
 
-    return Path(default_output_dir()) / "jobs"
+    return default_jobs_dir()
 
 
 def _alive(pid: int | None) -> bool:

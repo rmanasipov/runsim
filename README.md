@@ -200,7 +200,10 @@ simulator runsim knows nothing about.
 
 Egg, Brugge and Johansen come from `datasets/` next to the repo. Point elsewhere
 with `RUNSIM_DATASETS_DIR`; generated decks and results go to `output/`,
-overridable with `RUNSIM_OUTPUT_DIR`. Norne and Sleipner download themselves --
+overridable with `RUNSIM_OUTPUT_DIR`. (A pip-installed copy has no repo: it writes to
+`runsim-output/` in the current directory and keeps datasets and agent jobs in the
+per-user data directory, for example `~/Library/Application Support/runsim` on macOS
+and `~/.local/share/runsim` on Linux.) Norne and Sleipner download themselves --
 Norne from the GeoEnergyIO artifact store, Sleipner from opm-data.
 
 `./runsim.sh bench` covers everything except Sleipner, which is opt-in
@@ -942,8 +945,8 @@ Type: **DA** = Data Assimilation (ES-MDA), **Opt** = Optimization
 
 | variable | effect |
 |---|---|
-| `RUNSIM_DATASETS_DIR` | Root of the reservoir datasets (default: `../datasets`) |
-| `RUNSIM_OUTPUT_DIR` | Where decks, results and figures go (default: `./output`) |
+| `RUNSIM_DATASETS_DIR` | Root of the reservoir datasets (default: `../datasets` in a checkout, the per-user data directory when installed) |
+| `RUNSIM_OUTPUT_DIR` | Where decks, results and figures go (default: `./output` in a checkout, `./runsim-output` when installed) |
 | `RUNSIM_CONTAINER_ENGINE` | Force `podman` or `docker` |
 | `RUNSIM_OPM_MODE` | Force OPM Flow to `native` or `docker` (default: native if installed) |
 | `RUNSIM_OPM_IMAGE` | Override the OPM container image |

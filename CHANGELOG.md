@@ -16,6 +16,9 @@ Changes since 0.1.0.
 
 ### Added
 
+- Default folders that suit an installed copy: with no environment variable set, a checkout keeps `output/` and
+  `../datasets` as before, and a pip-installed runsim writes to `runsim-output/` in the current directory and keeps
+  datasets and agent jobs in the per-user data directory, never in `site-packages`.
 - Two more distributions: `runsim-adapters` (Eclipse result writer, DuMux and open-DARTS adapters) and
   `runsim-agent` (the same operations as tools for AI agents, over MCP).
 - JutulDarcy and open-DARTS alongside OPM Flow and DuMux. `make_simulator` builds one by name, and each reports whether
