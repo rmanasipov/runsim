@@ -77,6 +77,11 @@ class CaseInfo(_Model):
 
     name: str = Field(description="Key of runsim.cases.CASES, e.g. 'egg' or 'norne-co2'.")
     description: str = ""
+    simulators: list[str] | None = Field(
+        default=None,
+        description="The simulators this case can run on, when it cannot run on all of them "
+        "(SPE11-A: opm-flow only). None means any simulator in Catalog.simulators.",
+    )
 
 
 class Catalog(_Model):
@@ -185,10 +190,9 @@ class SimulationRequest(_Model):
 class OptimizationRequest(_Model):
     """Run one optimisation over a built-in case.
 
-    This is the path runsim offers today: the case supplies ``control_spec``
-    and ``apply_controls``, which is how controls reach a deck. Running a
-    *declarative* setup against an arbitrary deck needs a runner runsim does
-    not have yet -- use ``validate_setup`` for that form meanwhile.
+    The case supplies ``control_spec`` and ``apply_controls``, which is how
+    controls reach a deck. To run a *declarative* setup against a deck of your
+    own, use ``start_setup_optimization`` (a ``SetupRequest``).
     """
 
     case: str = Field(description="A name from Catalog.cases, e.g. 'egg' or 'norne-co2'.")

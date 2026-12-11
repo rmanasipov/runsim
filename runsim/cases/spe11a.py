@@ -124,9 +124,9 @@ TEMPERATURE = 20.0
 
 #: Molecular diffusion [m2/s] in the liquid and in the gas, as the benchmark states
 #: it. A METRIC deck reads these in **m2/day**, so they are converted where written.
-#: OPM Flow 2026.04 then applies the liquid one about 357 times weaker than written
-#: (see :func:`write_deck`); the deck states the benchmark's value and does not
-#: compensate.
+#: OPM Flow 2026.04 then applies the liquid one several hundred times weaker than
+#: written (see :func:`write_deck`); the deck states the benchmark's value and does
+#: not compensate.
 DIFFUSION_IN_LIQUID, DIFFUSION_IN_GAS = 1.0e-9, 1.6e-5
 
 #: What each ``FIPNUM`` means. The boxes need their own regions because that is
@@ -528,9 +528,11 @@ def write_deck(
     grids below were re-run with it fixed.
 
     **OPM's diffusion is weak even when written correctly.** On two water cells, OPM
-    Flow 2026.04 applied ``DIFFAWAT`` as D / 356.6: the same at porosity 0.43 and
-    1.0, linear in D, scaling as 1 / dx2 (measured 2026-11-28; not confirmed with
-    OPM's developers). So molecular diffusion hardly acts in this deck, and fixing
+    Flow 2026.04 applied ``DIFFAWAT`` as about D (1 + Rs) / 534, with Rs the
+    dissolved gas ratio in sm3/sm3: D / 357 at Rs = 0.5, D / 529 near zero, the same
+    at any porosity, pressure and temperature tried, and linear in D (measured
+    2026-11-28 and again 2026-12-11; not confirmed with OPM's developers). So
+    molecular diffusion hardly acts in this deck, and fixing
     the units changed little: on 280 x 120, up to 34 hours, the corrected and the
     defective deck differed by less than 0.5% in every mass column compared.
 
@@ -923,6 +925,22 @@ class Spe11aCase(Case):
         except ValueError:
             return {}
         return dict(OPM_FLAGS) if canonical == "opm-flow" else {}
+
+    def unsupported_reason(self, simulator: str) -> str:
+        """OPM Flow only: the deck is written for it and has not been run elsewhere."""
+        from runsim.simulators import canonical_name
+
+        try:
+            canonical = canonical_name(simulator)
+        except ValueError:
+            return ""  # not a simulator runsim knows; whoever builds it says so
+        if canonical == "opm-flow":
+            return ""
+        return (
+            f"SPE11-A cannot run on {canonical}: its deck is written for OPM Flow (its "
+            "keywords, the SOURCE injection and the benchmark's command-line flags) and has "
+            "never been run on another simulator. Use opm-flow."
+        )
 
     # ── Optimizing ───────────────────────────────────────────────────────
 

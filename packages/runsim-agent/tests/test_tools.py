@@ -34,6 +34,18 @@ class TestCatalog:
         assert {c.name for c in list_cases()} == set(CASES)
 
 
+class TestTheCaseListingSaysWhereACaseRuns:
+    def test_spe11a_is_listed_for_opm_flow_only(self):
+        listed = {case.name: case for case in list_cases()}
+
+        assert listed["spe11a"].simulators == ["opm-flow"]
+
+    def test_a_case_that_runs_anywhere_lists_no_restriction(self):
+        listed = {case.name: case for case in list_cases()}
+
+        assert listed["egg"].simulators is None
+
+
 class TestValidateSetup:
     def test_a_malformed_setup_is_a_report_not_an_exception(self):
         report = validate_setup({"nonsense": True})
@@ -128,6 +140,13 @@ class TestRefusalsHappenBeforeWork:
         request = OptimizationRequest(case="atlantis", output_dir=str(tmp_path))
         with pytest.raises(KeyError, match="Known cases"):
             start_optimization(request, jobs=None)
+
+    def test_a_case_on_a_simulator_it_does_not_support_is_refused(self, tmp_path):
+        request = OptimizationRequest(
+            case="spe11a", output_dir=str(tmp_path), simulator="jutuldarcy"
+        )
+        with pytest.raises(ValueError, match="OPM Flow"):
+            start_optimization(request, jobs=None)  # never reaches the store
 
     def test_an_unknown_optimizer_is_refused(self, tmp_path):
         request = OptimizationRequest(case="egg", output_dir=str(tmp_path), backend="vibes")

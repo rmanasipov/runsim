@@ -15,6 +15,20 @@ dev = ["pytest"]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+# Not published yet: the streamline and flow-diagnostics code, its tests and their data. The
+# repository's .gitignore names the same paths, but its patterns are written from the repository
+# root and the build backend applies them from this folder, where they match nothing. So they are
+# named again here, for the source archive and the wheel alike; tests/test_sdist.py fails when an
+# archive carries a file git ignores. Remove both lists together when the code is published.
+[tool.hatch.build]
+exclude = [
+    "src/runsim_adapters/streamlines",
+    "tests/test_streamlines_*.py",
+    "tests/data/flores_fault_4x3x2",
+    "tests/data/flores_shut_connection_3x1x2",
+    "tests/data/tank_*",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/runsim_adapters"]
 

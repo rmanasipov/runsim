@@ -742,6 +742,64 @@ class TestRetries:
         assert not evaluation.ok
         assert problem.n_evaluations == 1
 
+    def test_a_diverging_solve_is_not_retried(self, tmp_path):
+        """The same controls abort the same way, so a second run only costs time."""
+        case = QuadraticCase()
+
+        class DivergingSimulator(StubSimulator):
+            def simulate(self, deck, output_dir, *, case_name=None, **_):
+                run = super().simulate(deck, output_dir, case_name=case_name)
+                run.ok = False
+                run.message = "OPM Flow aborted on a failed assertion"
+                run.extra["failure"] = "newton-divergence"
+                run._summary = None
+                return run
+
+        simulator = DivergingSimulator(case.target)
+        problem = OptimizationProblem(
+            case,
+            simulator,
+            case.default_objective(),
+            output_dir=tmp_path / "diverging",
+            retries=2,
+        )
+        evaluation = problem.evaluate(np.array([1.0, 1.0]))
+
+        assert simulator.calls == 1
+        assert not evaluation.ok
+        assert evaluation.message == "OPM Flow aborted on a failed assertion"
+        assert evaluation.failure == "newton-divergence"
+        assert problem.n_evaluations == 1
+
+    def test_the_reason_code_is_in_the_checkpoint(self, tmp_path):
+        """A checkpoint is read long after the run: the message alone would have to be parsed."""
+        from runsim.optimize.checkpoint import EvaluationCache
+
+        case = QuadraticCase()
+
+        class DivergingSimulator(StubSimulator):
+            def simulate(self, deck, output_dir, *, case_name=None, **_):
+                run = super().simulate(deck, output_dir, case_name=case_name)
+                run.ok = False
+                run.message = "OPM Flow aborted on a failed assertion"
+                run.extra["failure"] = "newton-divergence"
+                run._summary = None
+                return run
+
+        path = tmp_path / "ckpt.jsonl"
+        problem = OptimizationProblem(
+            case,
+            DivergingSimulator(case.target),
+            case.default_objective(),
+            output_dir=tmp_path / "diverging",
+            cache=EvaluationCache(path, signature="reason-code"),
+        )
+        problem.evaluate(np.array([1.0, 1.0]))
+
+        (record,) = EvaluationCache(path, signature="reason-code").records()
+        assert record["ok"] is False
+        assert record["failure"] == "newton-divergence"
+
     def test_retries_can_be_switched_off(self, tmp_path):
         case = QuadraticCase()
         simulator = StubSimulator(case.target, fail_on=np.array([1.0, 1.0]))

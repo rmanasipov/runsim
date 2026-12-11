@@ -1,17 +1,16 @@
 """Validate an optimisation, then run one.
 
-Two shapes, because runsim has two and they are not yet joined:
+Two shapes, because runsim has two:
 
 * :func:`validate_setup` takes the **declarative** form -- a
   :class:`runsim.optimize.OptimizationSetup` as plain JSON -- and says what is
   wrong with it. It simulates nothing, so it is the cheapest useful tool here.
+  :func:`start_setup_optimization` runs one against the deck it names, through
+  :func:`runsim.optimize.run_setup` (a ``DeckCase`` built from the setup's
+  ``ParameterSet`` plus deck edits).
 * :func:`start_optimization` runs a **built-in case**, the path
-  :func:`runsim.optimize.optimize` actually offers: a case supplies
-  ``control_spec`` and ``apply_controls``, which is how controls reach a deck.
-
-The join -- running a declarative setup against an arbitrary deck -- needs a
-``CaseLike`` built from a ``ParameterSet`` plus deck edits. It does not exist in
-runsim yet, so no tool here pretends to do it.
+  :func:`runsim.optimize.optimize` offers: a case supplies ``control_spec`` and
+  ``apply_controls``, which is how controls reach a deck.
 """
 
 from __future__ import annotations
@@ -76,7 +75,13 @@ def start_optimization(request: OptimizationRequest, *, jobs: JobStore) -> Job:
     from runsim.optimize import OPTIMIZERS
     from runsim.simulators import make_simulator
 
-    get_case(request.case)  # raises with the known names listed; the child looks it up again
+    case = get_case(request.case)  # raises with the known names listed; the child looks it up again
+
+    # A case says which simulators it cannot run on (SPE11-A: all but OPM Flow). list_cases()
+    # shows the same, so an agent that read it first does not get here.
+    refused = case.unsupported_reason(request.simulator)
+    if refused:
+        raise ValueError(refused)
 
     if request.backend not in OPTIMIZERS:
         raise ValueError(

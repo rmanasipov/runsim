@@ -26,6 +26,68 @@ _UNCONVERGED = re.compile(r"Solver failed to converge but timestep")
 _TIME_STEP = re.compile(r"^Starting time step", re.MULTILINE)
 
 
+#: "flow: ./opm/models/blackoil/blackoilintensivequantities.hh:680: void ...assertFiniteMembers()
+#: [...]: Assertion `isfinite(fluidState_.density(phaseIdx))' failed." on stderr, from a build of
+#: OPM with assertions on (the container's is one).
+_ASSERTION = re.compile(r"Assertion [`'](?P<what>.+?)' failed")
+#: The assertions that mean a state stopped being finite, which is what a diverging Newton
+#: iteration ends in.
+_NON_FINITE = re.compile(r"assertFiniteMembers|isfinite\(")
+
+#: ``RunResult.extra["failure"]`` for a run that died because the nonlinear solve diverged. The
+#: same deck and options die the same way, so a caller has no reason to run it again.
+NEWTON_DIVERGENCE = "newton-divergence"
+
+
+#: The cap on Newton iterations at or under which a diverging solve is cut before it aborts
+#: (measured on SPE11-A; OPM's default is 20).
+NEWTON_CAP = 6
+
+
+def abort_report(output: str, newton_max_iterations: int | None = None) -> tuple[str, str]:
+    """``(message, failure)`` for a run that ended on a failed assertion, else ``("", "")``.
+
+    A build of OPM without assertions cuts the time step when a Newton iteration diverges. A
+    build with them aborts the whole process first, on the check that a density or a saturation
+    is still finite, and what it leaves on stderr ends in a stack trace: the last lines of the
+    output, which is what a failed run reports otherwise, say nothing a person can act on.
+    ``failure`` is :data:`NEWTON_DIVERGENCE` only for a non-finite state; another assertion is
+    reported in words and given no reason, because nothing is known about its cause.
+
+    ``newton_max_iterations`` is the cap the run was started with, when it had one: a run that
+    was already capped is not told to cap.
+    """
+    found = _ASSERTION.search(output)
+    if found is None:
+        return "", ""
+    what = f"`{found['what']}'"
+    # Only the line of the assertion that failed says what failed: it carries the function
+    # (assertFiniteMembers) and the condition. A finite check named elsewhere in the log, in a
+    # warning or a stack frame, says nothing about this abort.
+    start = output.rfind("\n", 0, found.start()) + 1
+    end = output.find("\n", found.end())
+    line = output[start : end if end != -1 else len(output)]
+    if not _NON_FINITE.search(line):
+        return f"OPM Flow aborted on a failed assertion ({what}).", ""
+    if newton_max_iterations is not None and newton_max_iterations <= NEWTON_CAP:
+        advice = (
+            f"The Newton iterations were already capped at {newton_max_iterations}, so try "
+            "shorter time steps (--solver-max-time-step-in-days) or slower step growth "
+            "(--time-step-control-growth-rate)."
+        )
+    else:
+        advice = (
+            f"Try --newton-max-iterations={NEWTON_CAP} (newton_max_iterations={NEWTON_CAP}), "
+            "which cuts the step before the iteration gets that far, or shorter time steps."
+        )
+    return (
+        f"OPM Flow aborted on a failed assertion ({what}): a Newton iteration diverged until a "
+        "value was no longer finite, and this build of OPM stops there where one without "
+        f"assertions would cut the time step. It is not an error in the deck's syntax. {advice}",
+        NEWTON_DIVERGENCE,
+    )
+
+
 def convergence_counts(prt: Path) -> tuple[int, int]:
     """``(steps accepted without converging, time steps taken)`` from a ``.PRT`` log.
 
@@ -115,6 +177,18 @@ def engine_context(engine: str, binary: str) -> str:
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
+#: The start command first, then what to check when it does not help. On macOS the machine can
+#: fail while it boots and still be listed as running, and then nothing answers until it is
+#: stopped. One line: the sentence is carried in one-line messages and in JSON. The installer
+#: scripts in ``simulators/`` print the same words, which a test compares.
+PODMAN_HINT = (
+    "Run: podman machine start. If that fails or changes nothing, see what 'podman machine "
+    "list' says: when it calls the machine running while 'podman info' still fails, run "
+    "'podman machine stop' and start it again. To use Docker instead, set "
+    f"{ENGINE_VARIABLE}=docker"
+)
+
+
 def start_hint(engine: str, context: str = "") -> str:
     """How to start this engine, as a sentence for a person.
 
@@ -124,7 +198,7 @@ def start_hint(engine: str, context: str = "") -> str:
     application they may not have.
     """
     if engine == "podman":
-        return "Run: podman machine start"
+        return PODMAN_HINT
     hints = {"orbstack": "Run: orbctl start", "desktop-linux": "Start Docker Desktop"}
     return hints.get(context.lower(), "Start the engine behind your current docker context")
 
@@ -333,6 +407,14 @@ class OPMFlow(Simulator):
         # from there rather than from wherever the caller happens to be.
         return subprocess.run(cmd, capture_output=True, text=True, cwd=deck_file.parent)
 
+    def _newton_cap(self, kwargs: dict) -> int | None:
+        """The ``newton_max_iterations`` a run is started with, or ``None`` for OPM's default."""
+        value = {**self.run_options, **kwargs}.get("newton_max_iterations")
+        try:
+            return None if value is None else int(value)
+        except (TypeError, ValueError):
+            return None
+
     def simulate(
         self,
         deck_file: str | Path,
@@ -375,10 +457,26 @@ class OPMFlow(Simulator):
         ):
             loader = lambda: SummaryData.from_eclipse(base)  # noqa: E731
 
-        message = ""
+        message, failure = "", ""
         if not ok:
-            tail = (proc.stderr or stdout).strip().splitlines()[-5:]
-            message = " | ".join(line.strip() for line in tail) or f"exit {proc.returncode}"
+            message, failure = abort_report(
+                f"{proc.stderr or ''}\n{stdout}", self._newton_cap(kwargs)
+            )
+        if not ok and not message:
+            # stderr when it says anything, else stdout: a lone newline on stderr is not a word.
+            said = (proc.stderr or "").strip() or stdout.strip()
+            message = " | ".join(line.strip() for line in said.splitlines()[-5:])
+        if not ok and not message:
+            # Killed from outside (a negative status), or through a shell that reports 128 + n.
+            # There are 64 signals at most, so a status above 192 (a wrapper's 255) is not one.
+            code = proc.returncode
+            signal_number = -code if code < 0 else code - 128 if 128 < code <= 192 else 0
+            message = (
+                f"OPM Flow ended on signal {signal_number} (exit status {code}) "
+                "and printed nothing"
+                if signal_number
+                else f"exit {code}"
+            )
 
         unconverged, time_steps = convergence_counts(eclipse_path(base, ".PRT")) if ok else (0, 0)
         log_name = eclipse_path(base, ".PRT").name
@@ -423,6 +521,8 @@ class OPMFlow(Simulator):
                 "returncode": proc.returncode,
                 "time_steps": time_steps,
                 "unconverged_steps": unconverged,
+                # Present only when the cause is known: see abort_report().
+                **({"failure": failure} if failure else {}),
             },
             _loader=loader,
         )

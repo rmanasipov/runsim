@@ -178,6 +178,8 @@ result = run_setup(setup, output_dir="output/job")      # or simulator=<your own
 host that runs simulations elsewhere (over HTTP, in a container, as a job) can solve a setup with a
 simulator runsim knows nothing about.
 
+[The agent layer](docs/agent-layer.md) says why the tools are shaped this way and what to know when embedding them.
+
 > **If you embed runsim in a threaded server, read this.** `import jutuldarcy` boots Julia, and
 > Julia only initialises on the **main thread** -- off it the import blocks for ever, with no
 > exception to catch. Since `available_simulators()` imports every simulator to read its version,
@@ -846,6 +848,10 @@ rather than simply injecting more -- the same constraint JutulDarcy applies as
 multipliers), a weighted objective whose terms can be misfit against observed data, penalties, NPV, formulas or Python, a derivative-free search and a
 budget -- with `validate()` to say in words what is missing. Evaluations can be checkpointed to a file and resumed.
 
+[Optimisation and history-matching setups](docs/optimization-setup.md) describes the fields, the objective terms, the
+searches and the checkpoint. [CO2 injection strategies](docs/optimization-strategy.md) describes the `norne-co2` case:
+its constraints, its two objectives and the ladder of strategies from an even split to a rate per well and period.
+
 ### Flaky simulations
 
 `OptimizationProblem(retries=1)` gives a failed simulation one more attempt in a
@@ -853,7 +859,9 @@ fresh directory. Container starts are occasionally flaky under sustained load --
 an optimization launches dozens of them back to back -- and one bad launch should
 not end a search that has already run for an hour. A genuinely infeasible control
 vector simply fails again, costing one extra run; retried attempts are not
-recorded in the evaluation history.
+recorded in the evaluation history. A failure the simulator marks as one the same
+controls will always repeat is not retried: OPM Flow aborting on a diverging
+Newton iteration is the one such case today (`extra["failure"] == "newton-divergence"`).
 
 This matters most for PET: it recovers from a failed *ensemble member* by
 substituting another, but has no path when the *mean state* fails -- `stateF`

@@ -16,8 +16,18 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v4
 
-      - name: Build package
-        run: uv build
+      # All three distributions, a source archive and a wheel each: runsim's `adapters` extra
+      # needs runsim-adapters, and runsim-agent needs runsim, so one without the others cannot
+      # be installed. A bare `uv build` builds only the root package. tests/test_sdist.py builds
+      # the same way and checks what the archives carry.
+      - name: Build the three packages
+        run: uv build --all-packages --out-dir dist
+
+      - name: Check that all six files were built
+        run: |
+          ls -l dist
+          test "$(ls dist/*.whl | wc -l)" -eq 3
+          test "$(ls dist/*.tar.gz | wc -l)" -eq 3
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4

@@ -1,0 +1,18 @@
+flow: ./opm/models/blackoil/blackoilintensivequantities.hh:680: void Opm::BlackOilIntensiveQuantities<TypeTag>::assertFiniteMembers() [with TypeTag = Opm::Properties::TTag::FlowGasWaterDissolutionDiffuseProblem]: Assertion `isfinite(fluidState_.density(phaseIdx))' failed.
+[container:00001] *** Process received signal ***
+[container:00001] Signal: Aborted (6)
+[container:00001] Signal code:  (-6)
+[container:00001] [ 0] linux-vdso.so.1(__kernel_rt_sigreturn+0x0)[0xffff983c88c0]
+[container:00001] [ 1] /lib/aarch64-linux-gnu/libc.so.6(+0x87608)[0xffff944e7608]
+[container:00001] [ 2] /lib/aarch64-linux-gnu/libc.so.6(gsignal+0x1c)[0xffff9449cb3c]
+[container:00001] [ 3] /lib/aarch64-linux-gnu/libc.so.6(abort+0xf4)[0xffff94487e00]
+[container:00001] [ 4] /lib/aarch64-linux-gnu/libc.so.6(+0x35cc0)[0xffff94495cc0]
+[container:00001] [ 5] /lib/aarch64-linux-gnu/libc.so.6(__assert_perror_fail+0x0)[0xffff94495d30]
+[container:00001] [ 6] flow(+0xed7acc)[0xaaaab3d17acc]
+[container:00001] [ 7] flow(+0xed7d04)[0xaaaab3d17d04]
+[container:00001] [ 8] flow(+0xe8995c)[0xaaaab3cc995c]
+[container:00001] [ 9] flow(+0xf21444)[0xaaaab3d61444]
+[container:00001] [10] /lib/aarch64-linux-gnu/libgomp.so.1(+0x1fc2c)[0xffff94bffc2c]
+[container:00001] [11] /lib/aarch64-linux-gnu/libc.so.6(+0x8595c)[0xffff944e595c]
+[container:00001] [12] /lib/aarch64-linux-gnu/libc.so.6(+0xeb8dc)[0xffff9454b8dc]
+[container:00001] *** End of error message ***

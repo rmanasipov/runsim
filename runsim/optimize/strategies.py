@@ -24,6 +24,9 @@ reparameterisation of the decision vector.
 
 Which producers stay open is set by the case itself: it takes a ``producers``
 list, so a subset goes in through ``case_options``.
+
+The case's constraints and objectives, and the ladder as a whole, are described
+for a reader in ``docs/optimization-strategy.md`` of the repository.
 """
 
 from __future__ import annotations
@@ -63,8 +66,10 @@ def capacity_weights(
     **Drainage pore volume.** How much room there is within ``radius`` of the
     well. A well over more pore space can take more CO2 before pressure builds.
 
-    **Distance to the nearest producer.** Recycled CO2 is charged at 15 against
-    storage earning 50, so an injector that feeds a producer is expensive. The
+    **Distance to the nearest producer.** Recycled CO2 is charged at 40 against
+    storage earning 50 (the defaults of
+    :class:`~runsim.optimize.objectives.CO2StoreCashFlow`), so an injector that
+    feeds a producer is expensive. The
     factor is ``min(1, d / distance_reference)``, which stops helping once a
     well is comfortably far away rather than rewarding distance without limit.
 

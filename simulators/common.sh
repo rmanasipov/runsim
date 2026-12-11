@@ -82,7 +82,7 @@ container_ready() {
 # that is not Docker Desktop.
 container_start_hint() {
     case "$1" in
-        podman) echo "Run: podman machine start" ;;
+        podman) echo "Run: podman machine start. If that fails or changes nothing, see what 'podman machine list' says: when it calls the machine running while 'podman info' still fails, run 'podman machine stop' and start it again. To use Docker instead, set RUNSIM_CONTAINER_ENGINE=docker" ;;
         *)      case "$(docker context show 2>/dev/null)" in
                     orbstack)      echo "Run: orbctl start" ;;
                     desktop-linux) echo "Start Docker Desktop" ;;

@@ -2,7 +2,8 @@
 
 The tool layer over [runsim](../..) for AI agents: typed tools, an MCP server and a
 pydantic-ai toolset. A workspace member, not part of the `runsim` package, so the core
-library never depends on an agent framework.
+library never depends on an agent framework. [The agent layer](../../docs/agent-layer.md) gives
+the reasons behind its shape and what to know when embedding it.
 
 ## Three layers
 
@@ -33,6 +34,7 @@ uv run runsim-mcp --http --port 8765   # streamable HTTP, for a client over a so
 | `prepare_case_deck` | seconds | write a runnable deck for a built-in case |
 | `start_simulation` | **starts a job** | one deck through one simulator |
 | `start_optimization` | **starts a job** | one optimisation over a built-in case |
+| `start_setup_optimization` | **starts a job** | the optimisation or history match a declarative `OptimizationSetup` describes, against the deck it names |
 | `read_summary` | free | summary vectors from a finished run |
 | `list_runs` / `read_run` | free | optimisations already saved in a `RunStore` |
 | `job_status` / `list_jobs` / `cancel_job` | free | poll, list, cancel |
@@ -43,8 +45,8 @@ and one that proposes JutulDarcy *when Julia is installed*.
 ## Jobs, because simulation is slow
 
 An OPM Flow run on Norne is about a minute; one optimisation stage is an hour. No tool
-call survives that, so `start_simulation` and `start_optimization` return a `Job` at once
-and the caller polls `job_status`.
+call survives that, so `start_simulation`, `start_optimization` and `start_setup_optimization`
+return a `Job` at once and the caller polls `job_status`.
 
 Jobs are one JSON file each under `$RUNSIM_JOBS_DIR` (default `<output>/jobs` in a checkout or when `RUNSIM_OUTPUT_DIR` is set, otherwise `jobs` in the per-user data directory), so they
 survive the server being restarted — which an MCP server on stdio is, routinely. The pid
@@ -53,12 +55,17 @@ is recorded, so a job orphaned by a dead process reports `failed`, not `running`
 A host with its own job system subclasses `JobStore` and overrides `submit`; the tools and
 their schemas do not change. That is the seam for a host's HTTP jobs.
 
-## What it deliberately does not do
+## Running a declarative setup
 
-`validate_setup` takes runsim's declarative `OptimizationSetup`, but **no tool runs one**:
-turning a `ParameterSet` plus deck edits into a `CaseLike` does not exist in runsim yet, so
-nothing here pretends otherwise. `start_optimization` runs a built-in case, the path that
-does exist.
+`validate_setup` takes runsim's declarative `OptimizationSetup` as JSON and says what is wrong
+with it, without simulating anything. `start_setup_optimization` runs one: it refuses a setup
+that does not validate and a simulator that cannot run here, then starts a job that writes each
+candidate's deck by editing the deck the setup names (this needs `runsim-adapters`). The job
+keeps a checkpoint (`checkpoint.jsonl`) in its output directory, so the same setup submitted
+into the same directory resumes, and a directory holding another setup's checkpoint is refused.
+`start_optimization` is the other path: a built-in case that supplies its own controls.
+
+## What it deliberately does not do
 
 `allow_python` is always false when a setup is rebuilt: a `PythonTerm` carries a code
 string, and a setup arriving from an agent or over HTTP is not a reason to execute it.

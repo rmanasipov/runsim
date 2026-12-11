@@ -43,6 +43,8 @@ CONVENTION: list[tuple[str, str, str, bool]] = [
     ("runsim.optimize.base", "OptimizationProblem", "evaluate", False),
     ("runsim.simulators.base", "Simulator", "readiness", False),
     ("runsim.simulators.base", "Simulator", "is_available", False),
+    ("runsim.cases.base", "Case", "simulator_options", False),
+    ("runsim.cases.base", "Case", "unsupported_reason", False),
     # These read the deck or the store's files from disk, so they are calls too.
     ("runsim.optimize.deckcase", "DeckCase", "start_date", False),
     ("runsim.io.store", "StoredRun", "provenance", False),

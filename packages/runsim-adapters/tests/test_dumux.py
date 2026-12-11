@@ -241,8 +241,10 @@ def test_stale_results_from_a_previous_run_are_not_read(tmp_path):
 def test_binary_lookup(monkeypatch, tmp_path):
     monkeypatch.delenv("RUNSIM_DUMUX_BIN", raising=False)
     monkeypatch.setenv("PATH", str(tmp_path))
-    with pytest.raises(DumuxError, match="RUNSIM_DUMUX_BIN"):
+    with pytest.raises(DumuxError, match="RUNSIM_DUMUX_BIN") as missing:
         find_binary()
+    assert "runsim_dumux_wo" in str(missing.value)
+    assert "native/dumux" in str(missing.value), "it has to say where the application comes from"
     exe = tmp_path / "runsim_dumux_wo"
     exe.write_text("#!/bin/sh\n")
     exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
