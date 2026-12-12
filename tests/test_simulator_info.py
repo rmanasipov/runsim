@@ -432,9 +432,36 @@ class TestTheStartHintIsAdviceNotAnEngineChoice:
     def test_each_context_gets_the_right_advice(self):
         from runsim.simulators.opm import start_hint
 
-        assert start_hint("podman") == "Run: podman machine start"
+        assert start_hint("podman").startswith("Run: podman machine start.")
         assert start_hint("docker", "orbstack") == "Run: orbctl start"
         assert start_hint("docker", "desktop-linux") == "Start Docker Desktop"
+
+    def test_the_podman_hint_says_what_to_check_when_starting_fails(self):
+        """`podman machine start` can fail while the machine boots, and then `podman machine list`
+        says it is running when nothing is: seen on one macOS (libkrun) setup. The hint has to
+        leave that person something to try."""
+        from runsim.simulators.opm import ENGINE_VARIABLE, start_hint
+
+        hint = start_hint("podman")
+
+        assert "podman machine list" in hint
+        assert "podman machine stop" in hint
+        assert f"{ENGINE_VARIABLE}=docker" in hint
+        assert "\n" not in hint, "the reason is carried in one-line messages and in JSON"
+
+    @pytest.mark.parametrize("script", ["simulators/common.sh", "simulators/opm/write-wrapper.sh"])
+    def test_the_shell_scripts_give_the_same_podman_advice(self, script):
+        """The installer and the wrapper print their own copy; a second wording would drift."""
+        from runsim.simulators.opm import start_hint
+
+        text = (Path(__file__).parent.parent / script).read_text()
+        assert start_hint("podman") in text
+
+    def test_the_docker_hints_do_not_mention_podman(self):
+        from runsim.simulators.opm import start_hint
+
+        assert "podman" not in start_hint("docker", "orbstack")
+        assert "podman" not in start_hint("docker", "some-remote-context")
 
     def test_an_unknown_context_gets_advice_that_is_still_true(self):
         from runsim.simulators.opm import start_hint

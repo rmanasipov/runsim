@@ -122,6 +122,10 @@ class EvaluationCache:
             "message": evaluation.message,
             "wall_time": float(evaluation.wall_time),
         }
+        # The simulator's reason code for a failed run, when it gave one. Left out otherwise,
+        # so a record of a successful evaluation is what it always was.
+        if getattr(evaluation, "failure", ""):
+            record["failure"] = str(evaluation.failure)
         with self._lock:
             with self.path.open("a") as handle:
                 handle.write(json.dumps(record) + "\n")

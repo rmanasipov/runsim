@@ -158,7 +158,8 @@ def run_case(
     Returns:
         One :class:`~runsim.io.results.RunResult` per simulator, in the order
         requested. A simulator that fails still returns a result, with
-        ``ok=False`` and the error in ``message``.
+        ``ok=False`` and the error in ``message``; so does one the case cannot
+        run on (:meth:`Case.unsupported_reason`), which is not started.
     """
     output_dir = Path(output_dir) if output_dir else default_output_dir()
     deck_path = (
@@ -170,6 +171,24 @@ def run_case(
     case = CASES.get(name)
     results: list[RunResult] = []
     for sim_name in simulators:
+        # A case may not run on every simulator (SPE11-A's deck is OPM Flow's). The refusal is
+        # a failed result like any other, so the sweep goes on, and it comes before the
+        # simulator is built: building JutulDarcy boots Julia.
+        refused = case.unsupported_reason(sim_name) if case is not None else ""
+        if refused:
+            results.append(
+                RunResult(
+                    case=name,
+                    simulator=sim_name,
+                    ok=False,
+                    wall_time=0.0,
+                    deck=deck_path,
+                    output_dir=output_dir / "runs" / name / sim_name,
+                    message=refused,
+                )
+            )
+            continue
+
         kwargs = {"quiet": quiet} if "jutul" in sim_name else {}
         simulator = make_simulator(sim_name, **kwargs)
         if warmup and "jutul" in sim_name:

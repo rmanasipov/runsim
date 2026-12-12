@@ -198,6 +198,137 @@ class TestWhatASimulateCallReports:
         assert result.extra["unconverged_steps"] == 0
 
 
+#: What OPM Flow 2026.04 in the container printed on stderr when a Newton iteration diverged and a
+#: density stopped being finite (SPE11-A at 28 x 12 with the NLDD solver, 2026-12-11, exit status
+#: 133). Verbatim but for the container's id.
+ABORT_STDERR = (Path(__file__).parent / "data" / "opm_abort_newton_divergence.txt").read_text()
+
+
+class TestAnAssertionAbortIsNamed:
+    """A build with assertions on does not cut the step when the solve diverges: it aborts.
+
+    The exit status was already non-zero, so the run was never called ok. What it said was the
+    last five lines of the output, which are a stack trace.
+    """
+
+    @staticmethod
+    def _opm_that_died(stderr: str, returncode: int) -> OPMFlow:
+        opm = OPMFlow(executable="/usr/bin/false")
+
+        def run(deck_file, output_dir, **kwargs):
+            return subprocess.CompletedProcess(["flow"], returncode, stdout="", stderr=stderr)
+
+        opm.run = run  # type: ignore[method-assign]
+        return opm
+
+    @staticmethod
+    def _deck(tmp_path: Path) -> Path:
+        deck = tmp_path / "CASE.DATA"
+        deck.write_text("RUNSPEC\n")
+        return deck
+
+    def test_the_message_says_what_happened_and_what_to_try(self, tmp_path):
+        result = self._opm_that_died(ABORT_STDERR, 133).simulate(self._deck(tmp_path), tmp_path)
+
+        assert not result.ok
+        assert "aborted on a failed assertion" in result.message
+        assert "isfinite(fluidState_.density(phaseIdx))" in result.message
+        assert "--newton-max-iterations" in result.message
+        assert "End of error message" not in result.message, "the stack trace is not the message"
+
+    def test_the_reason_is_there_for_code(self, tmp_path):
+        result = self._opm_that_died(ABORT_STDERR, 133).simulate(self._deck(tmp_path), tmp_path)
+
+        assert result.extra["failure"] == "newton-divergence"
+        assert result.extra["returncode"] == 133
+
+    def test_an_ordinary_failure_is_not_called_a_divergence(self, tmp_path):
+        result = self._opm_that_died("Error: Unrecognized keyword FOO", 1).simulate(
+            self._deck(tmp_path), tmp_path
+        )
+
+        assert not result.ok
+        assert result.message == "Error: Unrecognized keyword FOO"
+        assert "failure" not in result.extra
+
+    def test_another_assertion_is_reported_but_not_as_a_divergence(self, tmp_path):
+        stderr = "flow: ./opm/grid/x.hh:12: void f(): Assertion `n > 0' failed.\nAborted"
+        result = self._opm_that_died(stderr, 134).simulate(self._deck(tmp_path), tmp_path)
+
+        assert "aborted on a failed assertion" in result.message
+        assert "`n > 0'" in result.message
+        assert "failure" not in result.extra, "only a non-finite state is known to be a divergence"
+
+    def test_a_process_killed_without_a_word_says_so(self, tmp_path):
+        result = self._opm_that_died("", -9).simulate(self._deck(tmp_path), tmp_path)
+
+        assert not result.ok
+        assert "signal" in result.message and "9" in result.message
+
+    def test_a_run_that_already_capped_the_iterations_is_not_told_to_cap_them(self, tmp_path):
+        """SPE11-A always runs with the cap at 6, and still aborted on the finer grids."""
+        result = self._opm_that_died(ABORT_STDERR, 133).simulate(
+            self._deck(tmp_path), tmp_path, newton_max_iterations=6
+        )
+
+        assert result.extra["failure"] == "newton-divergence"
+        assert "Try --newton-max-iterations" not in result.message
+        assert "already capped at 6" in result.message
+        assert "--time-step-control-growth-rate" in result.message
+
+    def test_a_cap_set_on_the_simulator_counts_too(self, tmp_path):
+        opm = self._opm_that_died(ABORT_STDERR, 133)
+        opm.run_options = {"newton_max_iterations": 4}
+
+        result = opm.simulate(self._deck(tmp_path), tmp_path)
+
+        assert "already capped at 4" in result.message
+
+    def test_a_loose_cap_is_still_told_to_tighten(self, tmp_path):
+        result = self._opm_that_died(ABORT_STDERR, 133).simulate(
+            self._deck(tmp_path), tmp_path, newton_max_iterations=20
+        )
+
+        assert "Try --newton-max-iterations=6" in result.message
+
+    def test_a_finite_check_elsewhere_in_the_log_does_not_make_it_a_divergence(self, tmp_path):
+        """Only the assertion that failed says what failed; the rest of the log is a log."""
+        stderr = (
+            "Warning: skipped the isfinite( check for a closed well\n"
+            "flow: ./opm/grid/x.hh:12: void f(): Assertion `n > 0' failed.\n"
+            "#4 Opm::BlackOilIntensiveQuantities::assertFiniteMembers()\n"
+        )
+        result = self._opm_that_died(stderr, 134).simulate(self._deck(tmp_path), tmp_path)
+
+        assert "`n > 0'" in result.message
+        assert "failure" not in result.extra
+        assert "Newton" not in result.message
+
+    def test_an_exit_status_that_is_no_signal_is_not_called_one(self, tmp_path):
+        """A wrapper that exits 255 was not killed by signal 127: there is no such signal."""
+        result = self._opm_that_died("", 255).simulate(self._deck(tmp_path), tmp_path)
+
+        assert result.message == "exit 255"
+
+    def test_a_shell_reporting_a_signal_is_read_as_one(self, tmp_path):
+        result = self._opm_that_died("", 137).simulate(self._deck(tmp_path), tmp_path)
+
+        assert "signal 9" in result.message
+
+    def test_an_empty_line_on_stderr_does_not_hide_what_stdout_said(self, tmp_path):
+        opm = OPMFlow(executable="/usr/bin/false")
+
+        def run(deck_file, output_dir, **kwargs):
+            return subprocess.CompletedProcess(
+                ["flow"], 1, stdout="Error: no such deck\n", stderr="\n"
+            )
+
+        opm.run = run  # type: ignore[method-assign]
+        result = opm.simulate(self._deck(tmp_path), tmp_path)
+
+        assert result.message == "Error: no such deck"
+
+
 @pytest.mark.parametrize("n", [1, 7])
 def test_the_count_scales_with_the_log(tmp_path, n):
     log = tmp_path / "CASE.PRT"

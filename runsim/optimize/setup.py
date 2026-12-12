@@ -3,7 +3,10 @@
 An :class:`OptimizationSetup` holds everything a client (a web form, an assistant, a script)
 decides: which deck and simulator, what to vary, how to score a run, which search to use and for
 how long. It reads and writes plain JSON, so it can be stored, sent over HTTP and rebuilt, and
-:meth:`~OptimizationSetup.validate` says in words what is missing before anything is simulated."""
+:meth:`~OptimizationSetup.validate` says in words what is missing before anything is simulated.
+
+The fields, the objective terms, the searches and the checkpoint are described for a reader in
+``docs/optimization-setup.md`` of the repository."""
 
 from __future__ import annotations
 

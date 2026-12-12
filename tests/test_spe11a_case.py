@@ -183,6 +183,87 @@ class TestTheCaseCarriesTheFlagsItNeeds:
         assert seen.get("case_name") == "spe11a"
 
 
+class TestItRefusesASimulatorItsDeckIsNotWrittenFor:
+    """The deck is OPM Flow's: its keywords, its ``SOURCE`` injection, the benchmark's flags.
+
+    It has never been run on another simulator, so asking for one is refused in a sentence
+    rather than tried.
+    """
+
+    @pytest.mark.parametrize("name", ["opm-flow", "flow", "OPM"])
+    def test_opm_flow_is_accepted_under_any_of_its_names(self, case, name):
+        assert case.unsupported_reason(name) == ""
+
+    @pytest.mark.parametrize("name", ["jutuldarcy", "jd", "open-darts", "dumux"])
+    def test_another_simulator_is_refused_and_told_why(self, case, name):
+        reason = case.unsupported_reason(name)
+
+        assert "OPM Flow" in reason
+        assert "SPE11-A" in reason
+
+    def test_an_unknown_name_is_left_to_whoever_builds_the_simulator(self, case):
+        assert case.unsupported_reason("no-such-simulator") == ""
+
+    def test_a_case_with_nothing_to_say_accepts_every_simulator(self):
+        from runsim.simulators import SIMULATORS
+
+        assert [get_case("egg").unsupported_reason(name) for name in SIMULATORS] == [""] * 4
+
+    def test_run_case_reports_the_refusal_and_runs_the_others(self, monkeypatch, tmp_path):
+        import runsim.cases as cases
+        from runsim.io.results import RunResult
+
+        built: list[str] = []
+
+        class Recorder:
+            def __init__(self, name):
+                self.name = self.id = name
+
+            def simulate(self, deck, output_dir, **kwargs):
+                return RunResult(
+                    case="spe11a",
+                    simulator=self.name,
+                    ok=True,
+                    wall_time=0.0,
+                    deck=deck,
+                    output_dir=output_dir,
+                )
+
+        def make(name, **kwargs):
+            built.append(name)
+            return Recorder(name)
+
+        monkeypatch.setattr(cases, "make_simulator", make)
+        monkeypatch.setitem(cases.CASES, "spe11a", Spe11aCase(nx=4, nz=4))
+        opm, jutul = cases.run_case("spe11a", ("opm-flow", "jutuldarcy"), output_dir=tmp_path)
+
+        assert opm.ok and opm.simulator == "opm-flow"
+        assert not jutul.ok
+        assert jutul.simulator == "jutuldarcy"
+        assert "OPM Flow" in jutul.message
+        assert built == ["opm-flow"], "the refused simulator must not even be built (Julia boots)"
+
+    def test_an_optimisation_is_refused_when_it_is_built(self, case, tmp_path):
+        from runsim.optimize.base import OptimizationProblem
+
+        class Named:
+            id = "jutuldarcy"
+            name = "jutuldarcy"
+
+        with pytest.raises(ValueError, match="OPM Flow"):
+            OptimizationProblem(case, Named(), case.default_objective(), output_dir=tmp_path)
+
+    def test_an_optimisation_on_opm_flow_is_built(self, case, tmp_path):
+        from runsim.optimize.base import OptimizationProblem
+
+        class Named:
+            id = "opm-flow"
+            name = "opm-flow"
+
+        problem = OptimizationProblem(case, Named(), case.default_objective(), output_dir=tmp_path)
+        assert problem.case is case
+
+
 class TestDiffusionIsInTheDecksUnits:
     """The benchmark states diffusion per second; a METRIC deck reads it per day.
 

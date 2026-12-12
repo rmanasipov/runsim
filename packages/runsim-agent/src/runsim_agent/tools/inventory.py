@@ -139,11 +139,20 @@ def list_optimizers() -> list[OptimizerInfo]:
 def list_cases() -> list[CaseInfo]:
     """The built-in benchmark cases (Egg, Brugge, Norne, Johansen, Sleipner, ...)."""
     from runsim.cases import CASES
+    from runsim.simulators import SIMULATORS
 
     out = []
     for name, case in CASES.items():
         doc = (type(case).__doc__ or "").strip().split("\n")[0]
-        out.append(CaseInfo(name=name, description=doc))
+        # Only said when it is a restriction: None reads as "any of them".
+        supported = [sim for sim in SIMULATORS if not case.unsupported_reason(sim)]
+        out.append(
+            CaseInfo(
+                name=name,
+                description=doc,
+                simulators=None if len(supported) == len(SIMULATORS) else supported,
+            )
+        )
     return out
 
 

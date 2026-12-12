@@ -34,6 +34,20 @@ Changes since 0.1.0.
 - `runsim.sh` commands `egg`, `johansen`, `case`, `bench` and `optimize`.
 - Convergence reporting for OPM Flow: time steps accepted without converging are counted, and a run in which none
   converged is not `ok`.
+- Three pages in `docs/`: the agent layer, optimisation and history-matching setups, and the CO2 injection strategies
+  of the `norne-co2` case.
+- The reason given when Podman is installed but not running says what to check if `podman machine start` does not
+  help, and how to use Docker instead. The reason given when the DuMux application is missing says that installing does
+  not build it and where its source is.
+- A case can refuse a simulator it cannot run on (`Case.unsupported_reason`). SPE11-A runs on OPM Flow only: `run_case`
+  returns a failed result for another simulator without starting it, an optimisation raises `ValueError` when it is
+  built, and the agent's `start_optimization` refuses before a job is made. `list_cases` shows the restriction in a new
+  optional field, `simulators`.
+- `runsim-adapters` and `runsim-agent` carry the licence file (MIT, the same text as `runsim`) in their archives, and all
+  three distributions name the licence in their metadata.
+- A run that OPM Flow aborts on a failed assertion (a diverging Newton iteration, in a build with assertions on) says so
+  in its message, with what to try, and carries `extra["failure"] == "newton-divergence"`. An optimisation scores it as
+  a failed candidate and does not retry it.
 
 ### Known limitations
 
@@ -43,7 +57,9 @@ Changes since 0.1.0.
   dissolved CO2 in box A are marginally outside the range of all 21. That 120-hour run was made before a correction to
   the deck's diffusion units; the corrected deck differed from it by less than 0.5 % up to 34 hours and has not been run
   further.
-- **Molecular diffusion is weak in OPM Flow 2026.04.** In a two-cell test it applied `DIFFAWAT` about 357 times weaker
-  than written. This has not been confirmed with the OPM developers, and the SPE11-A deck does not compensate for it.
-- The OPM Flow container build aborts on a diverging Newton iteration instead of cutting the time step.
-- The SPE11-A deck is written for OPM Flow and has not been run on JutulDarcy.
+- **Molecular diffusion is weak in OPM Flow 2026.04.** In a two-cell test it applied `DIFFAWAT` several hundred times
+  weaker than written: about D (1 + Rs) / 534, where Rs is the dissolved gas ratio, so 357 times weaker at Rs = 0.5.
+  This has not been confirmed with the OPM developers, and the SPE11-A deck does not compensate for it.
+- The OPM Flow container build aborts on a diverging Newton iteration instead of cutting the time step. runsim reports
+  the run as failed and names the cause; it cannot prevent the abort.
+- The SPE11-A deck is written for OPM Flow and has not been run on another simulator; asking for one is refused.

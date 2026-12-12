@@ -39,7 +39,12 @@ def find_binary(
     found = shutil.which(name)
     if found:
         return [found]
-    raise DumuxError(f"{name} not found: set {ENV_BINARY} or put it on PATH")
+    raise DumuxError(
+        f"{name} not found. It is a compiled DuMux application that is not built by installing "
+        "runsim-adapters: build it from packages/runsim-adapters/native/dumux in the runsim "
+        f"repository (it needs Dune and DuMux), then set {ENV_BINARY} to the command that starts "
+        "it or put it on PATH"
+    )
 
 
 _ERROR = re.compile(r"(Dune reported error|terminate called|what\(\):|Error)", re.I)

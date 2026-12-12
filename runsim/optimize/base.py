@@ -244,6 +244,12 @@ def _accepts_context(function: Callable[..., Any]) -> bool:
     return any(p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters)
 
 
+#: Reason codes a simulator gives for a failure that the same controls will always repeat
+#: (``RunResult.extra["failure"]``). An evaluation that fails with one is not retried.
+#: ``"newton-divergence"`` is OPM Flow aborting on a non-finite state.
+DETERMINISTIC_FAILURES = frozenset({"newton-divergence"})
+
+
 @dataclass
 class Evaluation:
     """One control vector, simulated and scored.
@@ -267,6 +273,9 @@ class Evaluation:
     summary: SummaryData | None = None
     #: Each objective term's own value, when the objective can break itself down.
     terms: dict[str, float] = field(default_factory=dict)
+    #: The simulator's own reason code for a failed run, when it gave one
+    #: (``RunResult.extra["failure"]``); empty otherwise.
+    failure: str = ""
 
     def __repr__(self) -> str:
         status = f"{self.value:.6g}" if self.ok else f"FAILED ({self.message[:60]})"
@@ -390,6 +399,19 @@ class OptimizationProblem:
         #: Set once the budget stops the search, for the result's message.
         self.stopped_reason = ""
 
+        # A case that cannot run on this simulator says so (SPE11-A's deck is OPM Flow's).
+        # Asked before the simulator is built, and of its id before its name, as
+        # `_simulator_options` asks.
+        sim_name = (
+            simulator
+            if isinstance(simulator, str)
+            else getattr(simulator, "id", "") or getattr(simulator, "name", "")
+        )
+        refuses = getattr(case, "unsupported_reason", None)
+        refused = refuses(sim_name) if refuses is not None and sim_name else ""
+        if refused:
+            raise ValueError(refused)
+
         if isinstance(simulator, str):
             from runsim.simulators import make_simulator
 
@@ -491,6 +513,9 @@ class OptimizationProblem:
             evaluation = self._evaluate_once(controls, label=label, attempt=attempt, index=index)
             if evaluation.ok or attempt == self.retries:
                 break
+            if evaluation.failure in DETERMINISTIC_FAILURES:
+                # The same controls fail the same way: another run only costs time.
+                break
             print(
                 f"[runsim] retrying evaluation after: {evaluation.message[:160]}",
                 flush=True,
@@ -581,6 +606,7 @@ class OptimizationProblem:
             value, ok, message = self.failure_value, False, run.message
 
         evaluation = Evaluation(
+            failure="" if run.ok else str((run.extra or {}).get("failure", "")),
             index=index,
             controls=controls,
             value=value,

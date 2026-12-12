@@ -123,16 +123,17 @@ class TestTheySayWhyTheyCannotRun:
         monkeypatch.setattr("runsim_adapters.opendarts.common.available", lambda: (True, None))
         assert make_simulator("open-darts").readiness() == (True, "")
 
-    def test_dumux_without_the_binary_names_the_variable_to_set(self, monkeypatch):
-        from runsim_adapters.dumux import DumuxError
+    def test_dumux_without_the_binary_says_where_it_comes_from(self, monkeypatch, tmp_path):
+        """Installing runsim does not build it, so the reason has to say what does."""
+        monkeypatch.delenv("RUNSIM_DUMUX_BIN", raising=False)
+        monkeypatch.setenv("PATH", str(tmp_path))  # an empty folder: nothing is on PATH
 
-        def missing(*args, **kwargs):
-            raise DumuxError("runsim_dumux_wo not found: set RUNSIM_DUMUX_BIN or put it on PATH")
-
-        monkeypatch.setattr("runsim_adapters.dumux.runner.find_binary", missing)
         ready, reason = make_simulator("dumux").readiness()
+
         assert ready is False
         assert "RUNSIM_DUMUX_BIN" in reason
+        assert "packages/runsim-adapters/native/dumux" in reason
+        assert "not built by installing" in reason
 
     def test_dumux_with_a_binary_is_ready(self, monkeypatch, tmp_path):
         binary = tmp_path / "runsim_dumux_wo"
@@ -290,9 +291,11 @@ class TestARunCanBeBounded:
 
     def test_dumux_run_refuses_by_name_when_the_binary_is_missing(self, tmp_path, monkeypatch):
         """It used to execute a placeholder called `dumux`, which never exists."""
-        from runsim.simulators.dumux import DuMux
-
-        monkeypatch.setattr(DuMux, "_adapter_command", lambda self: None)
+        # Missing for real, by both lookups. Patching `_adapter_command` alone left `readiness()`
+        # free to find an application named in the environment, and then the message was empty:
+        # the test failed on any machine that had RUNSIM_DUMUX_BIN set.
+        monkeypatch.delenv("RUNSIM_DUMUX_BIN", raising=False)
+        monkeypatch.setenv("PATH", str(tmp_path / "empty"))
         with pytest.raises(FileNotFoundError, match="not found|not installed"):
             make_simulator("dumux").run(self.deck(tmp_path), tmp_path / "out")
 
