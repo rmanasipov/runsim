@@ -3,6 +3,7 @@ name = "runsim-adapters"
 version = "0.2.0.dev0"
 description = "Run reservoir simulators from an Eclipse deck and get Eclipse result files back (DuMux, open-darts), plus the Eclipse result writer"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.11"
 dependencies = ["numpy", "scipy>=1.11", "resfo>=4.0"]
 

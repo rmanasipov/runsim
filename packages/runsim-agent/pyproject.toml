@@ -3,6 +3,7 @@ name = "runsim-agent"
 version = "0.2.0.dev0"
 description = "The tool layer over runsim for AI agents: typed tools, a pydantic-ai toolset and an MCP server"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.11"
 # The window spans fastmcp 3 and 4: an application that also installs `fastapi-mcp`
 # holds an `mcp` release that only fastmcp 3.x fits, while this package is developed

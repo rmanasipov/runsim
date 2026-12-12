@@ -192,6 +192,18 @@ def test_every_archive_carries_the_licence(dist_dir: Path, distribution: str, ki
 
 
 @pytest.mark.parametrize("distribution", list(DISTRIBUTIONS))
+def test_the_metadata_names_the_licence(dist_dir: Path, distribution: str) -> None:
+    """The file says the terms; the field is what an index shows and a tool reads."""
+    if distribution not in _members():
+        pytest.skip(f"{distribution} is not in this tree")
+    with zipfile.ZipFile(_archive(dist_dir, distribution, "wheel")) as wheel:
+        (name,) = [n for n in wheel.namelist() if n.endswith(".dist-info/METADATA")]
+        metadata = wheel.read(name).decode()
+
+    assert re.search(r"^License(-Expression)?: MIT$", metadata, re.MULTILINE), metadata[:400]
+
+
+@pytest.mark.parametrize("distribution", list(DISTRIBUTIONS))
 def test_each_distribution_has_the_same_licence_text(distribution: str) -> None:
     """The two members carry a copy, and a copy that drifts states different terms."""
     source, _ = DISTRIBUTIONS[distribution]

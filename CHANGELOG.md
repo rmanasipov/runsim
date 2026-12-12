@@ -43,7 +43,8 @@ Changes since 0.1.0.
   returns a failed result for another simulator without starting it, an optimisation raises `ValueError` when it is
   built, and the agent's `start_optimization` refuses before a job is made. `list_cases` shows the restriction in a new
   optional field, `simulators`.
-- `runsim-adapters` and `runsim-agent` carry the licence file (MIT, the same text as `runsim`) in their archives.
+- `runsim-adapters` and `runsim-agent` carry the licence file (MIT, the same text as `runsim`) in their archives, and all
+  three distributions name the licence in their metadata.
 - A run that OPM Flow aborts on a failed assertion (a diverging Newton iteration, in a build with assertions on) says so
   in its message, with what to try, and carries `extra["failure"] == "newton-divergence"`. An optimisation scores it as
   a failed candidate and does not retry it.
