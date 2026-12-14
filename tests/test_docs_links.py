@@ -3,6 +3,9 @@
 The documentation left the repository once and its links went with it. Prose cannot be tested,
 but a link can: every relative link in a tracked Markdown file has to name a file that exists,
 and every ``docs/<page>.md`` a docstring mentions has to be there. External links are not fetched.
+
+``README.md`` is also the front page on PyPI, where a relative link leads nowhere. It links to
+the repository's files by their full address, and those addresses are checked like relative ones.
 """
 
 from __future__ import annotations
@@ -29,6 +32,9 @@ PAGES = {
 #: reference objectives, which no objective, page or comment is named after. Kept as digests
 #: so that this file does not hold them either.
 WITHHELD = frozenset({"705301a7ca4c57fd", "fc3d132df3f217bf", "feb1bc9920bce272"})
+
+#: How a page that is read outside the repository links to a file inside it.
+REPOSITORY_FILES = "https://github.com/rmanasipov/runsim/blob/main/"
 
 _WORD = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")
 _LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
@@ -57,6 +63,33 @@ def _relative_links(page: Path) -> list[str]:
     return [link for link in links if link]
 
 
+def _repository_links(page: Path) -> list[str]:
+    """The repository files a page links to by full address, as paths from the root."""
+    targets = _LINK.findall(page.read_text(encoding="utf-8"))
+    paths = [
+        t[len(REPOSITORY_FILES) :].split("#")[0] for t in targets if t.startswith(REPOSITORY_FILES)
+    ]
+    return [path for path in paths if path]
+
+
+def test_the_readme_links_by_full_address() -> None:
+    """PyPI shows the README and resolves no relative link, so it has none."""
+    assert _relative_links(ROOT / "README.md") == []
+
+
+def test_every_full_address_of_a_repository_file_names_a_file() -> None:
+    pages = _tracked("*.md")
+    if not pages:
+        pytest.skip("not a git checkout")
+    broken = [
+        f"{page.relative_to(ROOT)} -> {path}"
+        for page in pages
+        for path in _repository_links(page)
+        if not (ROOT / path).exists()
+    ]
+    assert not broken, broken
+
+
 def test_every_relative_link_in_a_markdown_file_names_a_file() -> None:
     pages = _tracked("*.md")
     if not pages:
@@ -78,6 +111,7 @@ def test_each_page_exists_and_is_linked_from_where_a_reader_starts(page: str) ->
     assert (ROOT / page).is_file(), f"{page} is missing"
     source = ROOT / PAGES[page]
     targets = {(source.parent / link).resolve() for link in _relative_links(source)}
+    targets |= {(ROOT / path).resolve() for path in _repository_links(source)}
     assert (ROOT / page).resolve() in targets, f"{PAGES[page]} does not link to {page}"
 
 

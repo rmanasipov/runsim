@@ -136,9 +136,9 @@ optional is an extra, and a plain `import runsim` never imports a simulator or a
 |---|---|---|
 | `results`, `plots`, `grid3d` | reading Eclipse output, figures, 3-D rendering | resdata; matplotlib; pyvista |
 | `optimize`, `pymoo`, `cma`, `nevergrad`, `optuna` | the search backends | scipy and pymoo; cma; nevergrad; optuna |
-| `adapters` | [`runsim.adapters`](docs/adapters.md): the Eclipse result **writer** that DuMux and open-darts report through | resfo, scipy |
+| `adapters` | [`runsim.adapters`](https://github.com/rmanasipov/runsim/blob/main/docs/adapters.md): the Eclipse result **writer** that DuMux and open-darts report through | resfo |
 | `opendarts` | open-darts itself | open-darts |
-| `mcp` | [`runsim.agent`](docs/agent-tools.md) as an MCP server, `runsim-mcp` | pydantic, fastmcp |
+| `mcp` | [`runsim.agent`](https://github.com/rmanasipov/runsim/blob/main/docs/agent-tools.md) as an MCP server, `runsim-mcp` | pydantic, fastmcp |
 | `agent` | `runsim.agent` as a pydantic-ai toolset | pydantic, pydantic-ai-slim |
 
 ```bash
@@ -158,7 +158,7 @@ Until 0.2.0 was released the adapters and the agent layer were two more distribu
 
 ### Driving runsim from an agent
 
-`runsim.agent` exposes runsim as 15 MCP tools ([the full table](docs/agent-tools.md)): `catalog`, `validate_setup`,
+`runsim.agent` exposes runsim as 15 MCP tools ([the full table](https://github.com/rmanasipov/runsim/blob/main/docs/agent-tools.md)): `catalog`, `validate_setup`,
 `prepare_case_deck`, `start_simulation`, `start_optimization`, `start_setup_optimization`,
 `read_summary`, `list_runs`, `read_run`, and `job_status` / `list_jobs` / `cancel_job`.
 
@@ -184,7 +184,7 @@ result = run_setup(setup, output_dir="output/job")      # or simulator=<your own
 host that runs simulations elsewhere (over HTTP, in a container, as a job) can solve a setup with a
 simulator runsim knows nothing about.
 
-[The agent layer](docs/agent-layer.md) says why the tools are shaped this way and what to know when embedding them.
+[The agent layer](https://github.com/rmanasipov/runsim/blob/main/docs/agent-layer.md) says why the tools are shaped this way and what to know when embedding them.
 
 > **If you embed runsim in a threaded server, read this.** `import jutuldarcy` boots Julia, and
 > Julia only initialises on the **main thread** -- off it the import blocks for ever, with no
@@ -854,8 +854,8 @@ rather than simply injecting more -- the same constraint JutulDarcy applies as
 multipliers), a weighted objective whose terms can be misfit against observed data, penalties, NPV, formulas or Python, a derivative-free search and a
 budget -- with `validate()` to say in words what is missing. Evaluations can be checkpointed to a file and resumed.
 
-[Optimisation and history-matching setups](docs/optimization-setup.md) describes the fields, the objective terms, the
-searches and the checkpoint. [CO2 injection strategies](docs/optimization-strategy.md) describes the `norne-co2` case:
+[Optimisation and history-matching setups](https://github.com/rmanasipov/runsim/blob/main/docs/optimization-setup.md) describes the fields, the objective terms, the
+searches and the checkpoint. [CO2 injection strategies](https://github.com/rmanasipov/runsim/blob/main/docs/optimization-strategy.md) describes the `norne-co2` case:
 its constraints, its two objectives and the ladder of strategies from an even split to a rate per well and period.
 
 ### Flaky simulations

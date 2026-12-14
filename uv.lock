@@ -3688,8 +3688,6 @@ dependencies = [
 [package.optional-dependencies]
 adapters = [
     { name = "resfo" },
-    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 agent = [
     { name = "pydantic" },
@@ -3749,6 +3747,8 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
     { name = "runsim", extra = ["adapters", "agent", "mcp"] },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 
 [package.metadata]
@@ -3776,7 +3776,6 @@ requires-dist = [
     { name = "pyvista", marker = "extra == 'notebooks'" },
     { name = "resdata", marker = "extra == 'results'" },
     { name = "resfo", marker = "extra == 'adapters'", specifier = ">=4.0" },
-    { name = "scipy", marker = "extra == 'adapters'", specifier = ">=1.11" },
     { name = "scipy", marker = "extra == 'optimize'" },
 ]
 provides-extras = ["results", "plots", "grid3d", "notebooks", "jutuldarcy", "pymoo", "optimize", "cma", "nevergrad", "optuna", "excel", "adapters", "opendarts", "mcp", "agent"]
@@ -3787,6 +3786,7 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
     { name = "runsim", extras = ["adapters", "mcp", "agent"] },
+    { name = "scipy", specifier = ">=1.11" },
 ]
 
 [[package]]

@@ -9,7 +9,7 @@ know before putting it inside another program.
 | Install | Brings | Who installs it |
 |---|---|---|
 | `runsim` | numpy; everything else is an extra | everybody |
-| `runsim[adapters]` | resfo and scipy, for `runsim.adapters` | whoever runs DuMux or open-DARTS, or writes Eclipse result files |
+| `runsim[adapters]` | resfo, for `runsim.adapters` | whoever runs DuMux or open-DARTS, or writes Eclipse result files |
 | `runsim[mcp]` or `runsim[agent]` | pydantic, with `fastmcp` or `pydantic-ai-slim`, for `runsim.agent` | an agent host or an API server |
 
 The agent layer and the adapters are subpackages of `runsim`, not distributions of their own. A plain

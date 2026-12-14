@@ -31,7 +31,7 @@ optuna = ["optuna", "cmaes"]
 # Reading observed data from .xlsx files.
 excel = ["openpyxl"]
 # runsim.adapters: the DuMux and open-darts adapters, deck editing and the Eclipse result writer.
-adapters = ["scipy>=1.11", "resfo>=4.0"]
+adapters = ["resfo>=4.0"]
 # open-darts itself, for the OpenDarts simulator (Linux amd64 wheels from 1.2.0).
 opendarts = ["open-darts"]
 # runsim.agent over MCP: the runsim-mcp server. fastmcp 3 and 4 are both supported.
@@ -69,6 +69,8 @@ dev = [
     "pre-commit",
     # The extras the tests of runsim.adapters and runsim.agent need.
     "runsim[adapters,mcp,agent]",
+    # Tests that run a scipy search, wherever the `optimize` extra is not installed with them.
+    "scipy>=1.11",
 ]
 
 [tool.ruff]

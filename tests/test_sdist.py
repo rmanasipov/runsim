@@ -212,6 +212,31 @@ def test_the_metadata_offers_the_extra(dist_dir: Path, extra: str) -> None:
     ), [line for line in metadata.splitlines() if f"'{extra}'" in line]
 
 
+def test_the_adapters_extra_installs_resfo_and_nothing_else(dist_dir: Path) -> None:
+    """An extra installs what the published code imports, and the Eclipse writer imports resfo."""
+    metadata = _wheel_file(dist_dir, "METADATA")
+    required = re.findall(r"^Requires-Dist: (.+); extra == 'adapters'$", metadata, re.MULTILINE)
+
+    assert [re.split(r"[<>=!~;\s]", line, maxsplit=1)[0] for line in required] == ["resfo"]
+
+
+def test_no_published_adapter_imports_scipy() -> None:
+    """Why the ``adapters`` extra has no scipy. Code that needs it has to bring it to the extra."""
+    listed = subprocess.run(
+        ["git", "ls-files", "--", "runsim/adapters"], cwd=ROOT, capture_output=True, text=True
+    )
+    sources = [ROOT / line for line in listed.stdout.splitlines() if line.endswith(".py")]
+    if listed.returncode != 0 or not sources:
+        pytest.skip("not a git checkout, so there is nothing to say which files are published")
+    importing = [
+        str(source.relative_to(ROOT))
+        for source in sources
+        if re.search(r"^\s*(import|from) scipy\b", source.read_text(encoding="utf-8"), re.M)
+    ]
+
+    assert importing == [], f"add scipy to the adapters extra: {importing}"
+
+
 def test_the_wheel_installs_the_mcp_command(dist_dir: Path) -> None:
     assert "runsim-mcp = runsim.agent.mcp:main" in _wheel_file(dist_dir, "entry_points.txt")
 
