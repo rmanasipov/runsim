@@ -1,24 +1,25 @@
 # The agent layer
 
 How runsim is offered to an AI agent or to a server that embeds it. The tools themselves are listed in the
-[runsim-agent README](../packages/runsim-agent/README.md); this page says why the layer is shaped as it is and what to
+[tools page](agent-tools.md); this page says why the layer is shaped as it is and what to
 know before putting it inside another program.
 
-## Three distributions
+## One package, three installs
 
-| Distribution | Depends on | Who installs it |
+| Install | Brings | Who installs it |
 |---|---|---|
 | `runsim` | numpy; everything else is an extra | everybody |
-| `runsim-adapters` | numpy, scipy, resfo | whoever runs DuMux or open-DARTS, or writes Eclipse result files: `runsim[adapters]` |
-| `runsim-agent` | runsim, pydantic; `fastmcp` and `pydantic-ai-slim` as the extras `mcp` and `agent` | an agent host or an API server |
+| `runsim[adapters]` | resfo, for `runsim.adapters` | whoever runs DuMux or open-DARTS, or writes Eclipse result files |
+| `runsim[mcp]` or `runsim[agent]` | pydantic, with `fastmcp` or `pydantic-ai-slim`, for `runsim.agent` | an agent host or an API server |
 
-A plain `import runsim` therefore brings in neither a simulator nor an agent framework. `runsim-agent` depends on
-`runsim`, so it cannot be an extra of it; `runsim-adapters` does not, so `runsim[adapters]` exists.
+The agent layer and the adapters are subpackages of `runsim`, not distributions of their own. A plain
+`import runsim` imports neither, so it brings in no simulator and no agent framework; a test checks that, and
+another that a bare install requires numpy only.
 
 ## How the layer is shaped
 
-- **The tools are plain functions.** `runsim_agent.tools` imports neither MCP nor pydantic-ai. Each tool takes and
-  returns a pydantic model from `runsim_agent.schemas`. The MCP server and the pydantic-ai toolset both register the same
+- **The tools are plain functions.** `runsim.agent.tools` imports neither MCP nor pydantic-ai. Each tool takes and
+  returns a pydantic model from `runsim.agent.schemas`. The MCP server and the pydantic-ai toolset both register the same
   `TOOLS` tuple and add three job tools (`job_status`, `list_jobs`, `cancel_job`), and a test checks that the two
   expose the same names.
 - **A tool that simulates starts a job.** A simulation takes minutes and an optimisation can take hours, which no tool
@@ -28,7 +29,7 @@ A plain `import runsim` therefore brings in neither a simulator nor an agent fra
   needs a process of its own. `cancel_job` signals the group (`SIGTERM`, then `SIGKILL`), which stops the simulator
   the job started and not only the job. A simulator that crashes takes down its own process, not the server.
 - **A job names its work; it does not carry code.** The child is given one of the entry points in
-  `runsim_agent.work.ENTRYPOINTS` and a JSON payload. A request cannot choose what code runs.
+  `runsim.agent.work.ENTRYPOINTS` and a JSON payload. A request cannot choose what code runs.
 - **Jobs outlive the server.** Each job is a folder holding `job.json`, `work.json` and then `result.json` or
   `error.json`, under `RUNSIM_JOBS_DIR` (by default `jobs` in the output directory of a checkout, or in the per-user
   data directory of an installed copy). A job whose process is gone is reported as failed, not as running.

@@ -23,12 +23,10 @@ from runsim.optimize.observed import ObservedData, ObservedRow
 from runsim.optimize.parameters import ParameterSet, ParameterSpec
 from runsim.optimize.terms import MisfitTerm, WeightedObjective
 
-pytest.importorskip("runsim_adapters", reason="DeckCase edits decks through runsim-adapters")
-
 
 @pytest.fixture
 def deck(tmp_path) -> Path:
-    from runsim_adapters import testcases
+    from runsim.adapters import testcases
 
     return testcases.write(tmp_path / "base", name="WO")
 
@@ -153,9 +151,8 @@ class TestTheDeckSuppliesItsStartDate:
 
     def test_a_deck_the_parser_refuses_is_the_decks_problem(self, tmp_path, monkeypatch):
         """The adapter's `DeckError` is a ValueError, and means "this deck"."""
-        from runsim_adapters.deck import DeckError
-
         import runsim.optimize.deckcase as deckcase_module
+        from runsim.adapters.deck import DeckError
 
         class Refusing:
             def deck_info(self, *args, **kwargs):

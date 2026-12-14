@@ -47,8 +47,8 @@ openspec/
 CLAUDE.local.md
 
 # Not published yet: the streamline and flow-diagnostics code and its test data
-packages/runsim-adapters/src/runsim_adapters/streamlines/
-packages/runsim-adapters/tests/test_streamlines_*.py
-packages/runsim-adapters/tests/data/flores_fault_4x3x2/
-packages/runsim-adapters/tests/data/flores_shut_connection_3x1x2/
-packages/runsim-adapters/tests/data/tank_*/
+runsim/adapters/streamlines/
+tests/adapters/test_streamlines_*.py
+tests/adapters/data/flores_fault_4x3x2/
+tests/adapters/data/flores_shut_connection_3x1x2/
+tests/adapters/data/tank_*/

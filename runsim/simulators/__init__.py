@@ -40,7 +40,7 @@ SIMULATORS = ("opm-flow", "jutuldarcy", "open-darts", "dumux")
 #: What a cross-simulator comparison runs unless told otherwise.
 #:
 #: The two that read a full reservoir deck. open-darts and DuMux go through
-#: ``runsim-adapters`` and support a water-oil / black-oil **subset**, so putting
+#: ``runsim.adapters`` and support a water-oil / black-oil **subset**, so putting
 #: them in a Norne comparison would report failures rather than a comparison.
 #: Name them explicitly to include them.
 DEFAULT_COMPARISON = ("opm-flow", "jutuldarcy")

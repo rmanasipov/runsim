@@ -43,8 +43,8 @@ outputs first.
 
 ## A version carries `.dev0` until it is released
 
-Between releases every distribution says `X.Y.Z.dev0`: the work towards `X.Y.Z`, which sorts before it. The release
-commit drops the suffix, and the commit after it moves to the next number with the suffix back. `runsim`,
-`runsim-adapters` and `runsim-agent` share one number, stated in the three `pyproject.toml` files, the two
-`__version__` strings and `uv.lock` (run `uv lock` after changing it). `tests/test_version.py` checks that they agree,
-because they once did not: the metadata said `0.1.0` while `runsim.__version__` said `0.2.0`.
+Between releases the version says `X.Y.Z.dev0`: the work towards `X.Y.Z`, which sorts before it. The release
+commit drops the suffix, and the commit after it moves to the next number with the suffix back. `runsim` is one
+distribution with one number, stated in `pyproject.toml`, in `runsim.__version__` and in `uv.lock` (run `uv lock` after
+changing it). `tests/test_version.py` checks that they agree, because they once did not: the metadata said `0.1.0`
+while `runsim.__version__` said `0.2.0`. `runsim.adapters` and `runsim.agent` state no version of their own.

@@ -1,6 +1,6 @@
 """open-darts and DuMux as first-class simulators.
 
-Both run through `runsim-adapters`, which builds their model from a deck and
+Both run through `runsim.adapters`, which builds their model from a deck and
 writes Eclipse result files -- which is what lets the same summary reader and the
 same objectives score them as they score OPM Flow.
 
@@ -97,22 +97,89 @@ class TestTheySayWhyTheyCannotRun:
     `(True, "")` unconditionally passed tests written that way.
     """
 
-    def test_open_darts_without_the_adapter_names_the_adapter(self, monkeypatch):
+    @staticmethod
+    def _without(monkeypatch, missing: str) -> None:
+        """Make ``find_spec`` answer that ``missing`` is not installed."""
         import importlib.util
 
         real = importlib.util.find_spec
         monkeypatch.setattr(
             importlib.util,
             "find_spec",
-            lambda name, *a, **k: None if name == "runsim_adapters" else real(name, *a, **k),
+            lambda name, *a, **k: None if name == missing else real(name, *a, **k),
         )
+
+    def test_open_darts_without_the_extra_names_the_extra(self, monkeypatch):
+        """The adapters are part of runsim; what can be missing is what they write results with."""
+        monkeypatch.setattr("runsim.adapters.opendarts.common.available", lambda: (True, None))
+        self._without(monkeypatch, "resfo")
+
         ready, reason = make_simulator("open-darts").readiness()
+
         assert ready is False
         assert "runsim[adapters]" in reason
+        assert "resfo" in reason
+
+    def test_dumux_without_the_extra_names_the_extra(self, monkeypatch, tmp_path):
+        binary = tmp_path / "runsim_dumux_wo"
+        binary.write_text("#!/bin/sh\n")
+        binary.chmod(0o755)
+        monkeypatch.setattr(
+            "runsim.adapters.dumux.runner.find_binary", lambda *a, **k: [str(binary)]
+        )
+        self._without(monkeypatch, "resfo")
+
+        ready, reason = make_simulator("dumux").readiness()
+
+        assert ready is False
+        assert "runsim[adapters]" in reason
+        assert "resfo" in reason
+
+    def test_dumux_is_available_only_when_it_is_ready(self, monkeypatch, tmp_path):
+        """One answer: a binary that is there does not make DuMux available without the extra."""
+        binary = tmp_path / "runsim_dumux_wo"
+        binary.write_text("#!/bin/sh\n")
+        binary.chmod(0o755)
+        monkeypatch.setattr(
+            "runsim.adapters.dumux.runner.find_binary", lambda *a, **k: [str(binary)]
+        )
+        dumux = make_simulator("dumux")
+        assert dumux.is_available() is True
+
+        self._without(monkeypatch, "resfo")
+
+        assert dumux.is_available() is False
+        assert dumux.version() == "not installed"
+
+    def test_the_open_darts_command_names_the_extra_instead_of_a_traceback(self, tmp_path):
+        """The run is ``python -m runsim.adapters.opendarts`` in a child: it has to say it too."""
+        code = (
+            "import sys\n"
+            "sys.modules['resfo'] = None\n"
+            "from runsim.adapters.opendarts.__main__ import main\n"
+            f"raise SystemExit(main(['--deck', 'CASE.DATA', '--out', {str(tmp_path)!r}]))\n"
+        )
+        done = subprocess.run(["python3", "-c", code], capture_output=True, text=True)
+
+        assert done.returncode == 1
+        assert "pip install 'runsim[adapters]'" in done.stdout
+        assert "Traceback" not in done.stderr
+
+    def test_nothing_is_missing_when_the_extra_is_installed(self):
+        from runsim.adapters import missing_extra
+
+        assert missing_extra() == ""
+
+    def test_the_missing_extra_is_one_sentence_for_every_caller(self, monkeypatch):
+        from runsim.adapters import missing_extra
+
+        self._without(monkeypatch, "resfo")
+
+        assert "pip install 'runsim[adapters]'" in missing_extra()
 
     def test_open_darts_without_the_package_names_the_package(self, monkeypatch):
         monkeypatch.setattr(
-            "runsim_adapters.opendarts.common.available",
+            "runsim.adapters.opendarts.common.available",
             lambda: (False, "the open-darts package is not installed in this Python environment"),
         )
         ready, reason = make_simulator("open-darts").readiness()
@@ -120,7 +187,7 @@ class TestTheySayWhyTheyCannotRun:
         assert "open-darts" in reason
 
     def test_open_darts_with_everything_present_is_ready(self, monkeypatch):
-        monkeypatch.setattr("runsim_adapters.opendarts.common.available", lambda: (True, None))
+        monkeypatch.setattr("runsim.adapters.opendarts.common.available", lambda: (True, None))
         assert make_simulator("open-darts").readiness() == (True, "")
 
     def test_dumux_without_the_binary_says_where_it_comes_from(self, monkeypatch, tmp_path):
@@ -132,7 +199,7 @@ class TestTheySayWhyTheyCannotRun:
 
         assert ready is False
         assert "RUNSIM_DUMUX_BIN" in reason
-        assert "packages/runsim-adapters/native/dumux" in reason
+        assert "simulators/dumux/native" in reason
         assert "not built by installing" in reason
 
     def test_dumux_with_a_binary_is_ready(self, monkeypatch, tmp_path):
@@ -140,7 +207,7 @@ class TestTheySayWhyTheyCannotRun:
         binary.write_text("#!/bin/sh\n")
         binary.chmod(0o755)
         monkeypatch.setattr(
-            "runsim_adapters.dumux.runner.find_binary", lambda *a, **k: [str(binary)]
+            "runsim.adapters.dumux.runner.find_binary", lambda *a, **k: [str(binary)]
         )
         assert make_simulator("dumux").readiness() == (True, "")
 
@@ -191,7 +258,7 @@ class TestOpenDartsInvokesTheAdapter:
         make_simulator("open-darts").run(deck, tmp_path / "out")
 
         assert "-m" in seen["command"]
-        assert "runsim_adapters.opendarts" in seen["command"]
+        assert "runsim.adapters.opendarts" in seen["command"]
         assert "--deck" in seen["command"] and "--out" in seen["command"]
 
     def test_max_dt_days_reaches_the_command(self, tmp_path, monkeypatch):
@@ -322,9 +389,8 @@ class TestDuMuxSimulateCallsTheAdapterAsItIsWritten:
     directory."""
 
     def test_simulate_hands_the_deck_and_directory_to_run(self, tmp_path, monkeypatch):
-        import runsim_adapters.dumux as adapter
-        import runsim_adapters.eclipse.writer as writer
-
+        import runsim.adapters.dumux as adapter
+        import runsim.adapters.eclipse.writer as writer
         from runsim.simulators.dumux import DuMux
 
         seen: dict = {}

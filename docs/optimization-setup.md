@@ -22,7 +22,7 @@ setup = OptimizationSetup(
     budget={"max_evaluations": 200, "max_minutes": 120},
 )
 assert setup.validate() == []
-result = run_setup(setup, output_dir="output/match")    # needs runsim[adapters], which edits the deck
+result = run_setup(setup, output_dir="output/match")    # edits the deck for each candidate; no extra needed
 ```
 
 `setup.to_dict()` gives the JSON form and `OptimizationSetup.from_dict(d)` rebuilds it. `run_setup` writes each

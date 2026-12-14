@@ -1,6 +1,6 @@
 # Changelog
 
-Changes a user of runsim can see. `runsim`, `runsim-adapters` and `runsim-agent` share one version number.
+Changes a user of runsim can see.
 
 ## 0.2.0 (unreleased)
 
@@ -11,16 +11,22 @@ Changes since 0.1.0.
 - The modules `runsim.base`, `runsim.opm` and `runsim.dumux` are now `runsim.simulators.base`, `runsim.simulators.opm`
   and `runsim.simulators.dumux`. `from runsim import Simulator, OPMFlow, DuMux` still works.
 - `OPMFlow.run` starts Flow in the deck's own directory, so relative `INCLUDE` paths resolve against the deck.
-- DuMux needs `runsim-adapters` and a compiled application, found through `RUNSIM_DUMUX_BIN` or `PATH`.
+- DuMux needs the `adapters` extra and a compiled application, found through `RUNSIM_DUMUX_BIN` or `PATH`.
   `DuMux.run` raises `FileNotFoundError` with the reason when there is none.
+- Development versions on `main` had two more distributions, `runsim-adapters` and `runsim-agent`, imported as
+  `runsim_adapters` and `runsim_agent`. Neither was released. They are the subpackages `runsim.adapters` and
+  `runsim.agent` now, and those four names are gone: install `runsim[adapters]`, `runsim[mcp]` or `runsim[agent]` and
+  import from `runsim`. `python -m runsim_adapters.opendarts` is `python -m runsim.adapters.opendarts`.
 
 ### Added
 
 - Default folders that suit an installed copy: with no environment variable set, a checkout keeps `output/` and
   `../datasets` as before, and a pip-installed runsim writes to `runsim-output/` in the current directory and keeps
   datasets and agent jobs in the per-user data directory, never in `site-packages`.
-- Two more distributions: `runsim-adapters` (Eclipse result writer, DuMux and open-DARTS adapters) and
-  `runsim-agent` (the same operations as tools for AI agents, over MCP).
+- `runsim.adapters` (deck reading and editing, the Eclipse result writer, DuMux and open-DARTS adapters) and
+  `runsim.agent` (the same operations as tools for AI agents, over MCP or as a pydantic-ai toolset, with the command
+  `runsim-mcp`). A bare install still needs numpy only; the extras `adapters`, `opendarts`, `mcp` and `agent` install
+  what these use. A simulator or a command whose extra is missing says which one to install.
 - JutulDarcy and open-DARTS alongside OPM Flow and DuMux. `make_simulator` builds one by name, and each reports whether
   it can run now and, if not, why.
 - `simulate()`, which returns a timed `RunResult` with the summary attached and reports a failed run instead of raising.
@@ -34,8 +40,8 @@ Changes since 0.1.0.
 - `runsim.sh` commands `egg`, `johansen`, `case`, `bench` and `optimize`.
 - Convergence reporting for OPM Flow: time steps accepted without converging are counted, and a run in which none
   converged is not `ok`.
-- Three pages in `docs/`: the agent layer, optimisation and history-matching setups, and the CO2 injection strategies
-  of the `norne-co2` case.
+- Five pages in `docs/`: the agent layer and its tools, the adapters, optimisation and history-matching setups, and the
+  CO2 injection strategies of the `norne-co2` case. The source archive carries them.
 - The reason given when Podman is installed but not running says what to check if `podman machine start` does not
   help, and how to use Docker instead. The reason given when the DuMux application is missing says that installing does
   not build it and where its source is.
@@ -43,8 +49,7 @@ Changes since 0.1.0.
   returns a failed result for another simulator without starting it, an optimisation raises `ValueError` when it is
   built, and the agent's `start_optimization` refuses before a job is made. `list_cases` shows the restriction in a new
   optional field, `simulators`.
-- `runsim-adapters` and `runsim-agent` carry the licence file (MIT, the same text as `runsim`) in their archives, and all
-  three distributions name the licence in their metadata.
+- The package metadata names the licence (MIT).
 - A run that OPM Flow aborts on a failed assertion (a diverging Newton iteration, in a build with assertions on) says so
   in its message, with what to try, and carries `extra["failure"] == "newton-divergence"`. An optimisation scores it as
   a failed candidate and does not retry it.

@@ -1,11 +1,13 @@
 """`DeckCase` and `run_setup`: running a declarative setup against a real deck.
 
-These use the small water-oil decks `runsim_adapters.testcases` writes, so the
+These use the small water-oil decks `runsim.adapters.testcases` writes, so the
 edits are checked against real deck text rather than a mock. No simulator runs.
 """
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -14,13 +16,29 @@ import pytest
 from runsim.optimize import DeckCase
 from runsim.optimize.parameters import ParameterSet, ParameterSpec
 
-pytest.importorskip("runsim_adapters", reason="DeckCase edits decks through runsim-adapters")
+
+def test_editing_a_deck_needs_no_extra():
+    """The deck editor is part of runsim and uses numpy only: a bare install can build a DeckCase.
+
+    ``None`` in ``sys.modules`` makes an import fail as if the package were not installed.
+    """
+    code = (
+        "import sys\n"
+        "for name in ('resfo', 'scipy', 'pydantic'):\n"
+        "    sys.modules[name] = None\n"
+        "import runsim.adapters.optimize_edit\n"
+        "from runsim.optimize import DeckCase\n"
+        "print('ok')\n"
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "ok"
 
 
 @pytest.fixture
 def deck(tmp_path) -> Path:
     """A water-oil deck with one water injector (INJ) and one producer (PROD)."""
-    from runsim_adapters import testcases
+    from runsim.adapters import testcases
 
     return testcases.write(tmp_path / "base", name="WO")
 
@@ -168,7 +186,7 @@ class TestMultipliers:
 class TestIncludesSurviveTheMove:
     def test_a_relative_include_becomes_absolute(self, tmp_path):
         """A candidate deck lives elsewhere and cannot resolve a relative INCLUDE."""
-        from runsim_adapters import testcases
+        from runsim.adapters import testcases
 
         base = tmp_path / "base"
         deck = testcases.write(base, name="WO")
@@ -185,7 +203,7 @@ class TestIncludesSurviveTheMove:
         assert str(base / "EXTRA.INC") in out
 
     def test_an_include_that_does_not_exist_is_left_alone(self, tmp_path):
-        from runsim_adapters import testcases
+        from runsim.adapters import testcases
 
         base = tmp_path / "base"
         deck = testcases.write(base, name="WO")

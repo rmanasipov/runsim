@@ -1,9 +1,9 @@
 """DuMux on an Eclipse deck, through the adapter.
 
 DuMux has no general-purpose executable: each application compiles to its own
-binary. ``runsim-adapters`` ships one (``runsim_dumux_wo``, built from
-``packages/runsim-adapters/native/dumux``) that reads the supported deck subset,
-and writes Eclipse result files so the same objectives score it.
+binary. runsim has one (``runsim_dumux_wo``, built from
+``simulators/dumux/native``) that reads the supported deck subset, and
+``runsim.adapters`` writes Eclipse result files so the same objectives score it.
 
 The binary is found by ``$RUNSIM_DUMUX_BIN`` or on ``PATH``. It is not built by
 installing runsim, so :meth:`DuMux.readiness` says so rather than pretending.
@@ -28,7 +28,7 @@ DUMUX_APPLICATION = "runsim_dumux_wo"
 class DuMux(Simulator):
     """Run DuMux on an Eclipse deck.
 
-    ``simulate`` goes through ``runsim_adapters.dumux``: stage the deck, write
+    ``simulate`` goes through ``runsim.adapters.dumux``: stage the deck, write
     the application's input, run it, collect the results and write the Eclipse
     files. ``run`` remains the raw, process-shaped call.
 
@@ -65,35 +65,45 @@ class DuMux(Simulator):
         A command, not a path: ``$RUNSIM_DUMUX_BIN`` may name a launcher
         (``mpirun -n 4 runsim_dumux_wo``), which is what the adapter returns.
         """
-        try:
-            from runsim_adapters.dumux import DumuxError
-            from runsim_adapters.dumux.runner import find_binary
-        except ImportError:
-            return None  # the adapter is not installed; readiness() says so
+        from runsim.adapters.dumux import DumuxError
+        from runsim.adapters.dumux.runner import find_binary
+
         try:
             return list(find_binary(self._binary))
         except DumuxError:
             return None
 
+    def is_available(self) -> bool:
+        """True when the application is a file and its results can be written.
+
+        The base class's file test, and the ``adapters`` extra: a binary that is there is not
+        enough without what writes the result files, and ``is_available()`` saying yes while
+        ``simulate()`` refuses is the kind of disagreement this class has had before.
+        """
+        from runsim.adapters import missing_extra
+
+        return not missing_extra() and super().is_available()
+
     def readiness(self) -> tuple[bool, str]:
         """``(can run now, why not)``.
 
-        Needs both the adapter and the compiled application. The binary is not
-        built by installing runsim -- it comes from
-        ``packages/runsim-adapters/native/dumux`` or the image -- so a missing
-        one is the usual case and the reason says what to do.
+        Needs the ``adapters`` extra, which writes the result files, and the
+        compiled application. The binary is not built by installing runsim -- it
+        comes from ``simulators/dumux/native`` or the image -- so a missing one is
+        the usual case and the reason says what to do.
         """
-        import importlib.util
+        from runsim.adapters import missing_extra
 
-        if importlib.util.find_spec("runsim_adapters") is None:
-            return False, "runsim-adapters is not installed: pip install 'runsim[adapters]'"
+        missing = missing_extra()
+        if missing:
+            return False, missing
         # find_binary lives in .runner; it is not re-exported from the package.
-        # The import is deliberately not wrapped: find_spec above already proved
-        # the adapter is installed, so a failure here is a bug in this file, and
-        # reporting it as "DuMux is unavailable" would hide it -- which is what
-        # a broad handler here did do until it was noticed.
-        from runsim_adapters.dumux import DumuxError
-        from runsim_adapters.dumux.runner import find_binary
+        # The import is deliberately not wrapped: the adapter is part of runsim,
+        # so a failure here is a bug in this file, and reporting it as "DuMux is
+        # unavailable" would hide it -- which is what a broad handler here did do
+        # until it was noticed.
+        from runsim.adapters.dumux import DumuxError
+        from runsim.adapters.dumux.runner import find_binary
 
         try:
             find_binary(self._binary)
@@ -135,8 +145,8 @@ class DuMux(Simulator):
                 message=reason,
             )
 
-        from runsim_adapters.dumux import run
-        from runsim_adapters.eclipse.writer import write_eclipse
+        from runsim.adapters.dumux import run
+        from runsim.adapters.eclipse.writer import write_eclipse
 
         output_dir.mkdir(parents=True, exist_ok=True)
         start = time.perf_counter()
@@ -180,15 +190,13 @@ class DuMux(Simulator):
     def _find_executable(self) -> Path:
         """The adapter's application binary, or its bare name when there is none.
 
-        The name is returned rather than a guess, so ``is_available()`` -- a file
-        test -- answers False exactly when the adapter cannot find the binary,
-        which is what ``readiness()`` reports and what ``simulate()`` would use.
+        The name is returned rather than a guess: ``executable`` then names
+        what ``readiness()`` asks about and what ``simulate()`` would use.
         """
         command = self._adapter_command()
         # The first word is what starts the run, so it is what a file test should
         # ask about; with no command at all, the application's bare name, which
-        # does not exist as a file -- so `is_available()` is False exactly when
-        # the adapter cannot find it.
+        # does not exist as a file.
         return Path(command[0]) if command else Path(DUMUX_APPLICATION)
 
     def run(
