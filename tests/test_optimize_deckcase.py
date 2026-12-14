@@ -6,6 +6,8 @@ edits are checked against real deck text rather than a mock. No simulator runs.
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +16,23 @@ import pytest
 from runsim.optimize import DeckCase
 from runsim.optimize.parameters import ParameterSet, ParameterSpec
 
-pytest.importorskip("runsim.adapters", reason="DeckCase edits decks through runsim-adapters")
+
+def test_editing_a_deck_needs_no_extra():
+    """The deck editor is part of runsim and uses numpy only: a bare install can build a DeckCase.
+
+    ``None`` in ``sys.modules`` makes an import fail as if the package were not installed.
+    """
+    code = (
+        "import sys\n"
+        "for name in ('resfo', 'scipy', 'pydantic'):\n"
+        "    sys.modules[name] = None\n"
+        "import runsim.adapters.optimize_edit\n"
+        "from runsim.optimize import DeckCase\n"
+        "print('ok')\n"
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "ok"
 
 
 @pytest.fixture

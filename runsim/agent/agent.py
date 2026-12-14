@@ -55,9 +55,7 @@ def build_toolset(*, jobs: JobStore | None = None) -> list[Any]:
     try:
         from pydantic_ai.tools import Tool
     except ImportError:  # pragma: no cover -- optional dependency
-        raise ImportError(
-            "pydantic-ai is not installed: pip install 'runsim-agent[agent]'"
-        ) from None
+        raise ImportError("pydantic-ai is not installed: pip install 'runsim[agent]'") from None
 
     store = jobs if jobs is not None else JobStore()
     tools: list[Any] = [Tool(spec.fn, name=spec.name) for spec in TOOLS if not spec.needs_jobs]
@@ -122,9 +120,7 @@ def build_agent(model: str, *, jobs: JobStore | None = None, **kwargs: Any) -> A
     try:
         from pydantic_ai import Agent
     except ImportError:  # pragma: no cover -- optional dependency
-        raise ImportError(
-            "pydantic-ai is not installed: pip install 'runsim-agent[agent]'"
-        ) from None
+        raise ImportError("pydantic-ai is not installed: pip install 'runsim[agent]'") from None
 
     kwargs.setdefault("system_prompt", SYSTEM_PROMPT)
     return Agent(model, tools=build_toolset(jobs=jobs), **kwargs)

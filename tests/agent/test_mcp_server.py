@@ -107,9 +107,9 @@ class TestItWorksOnBothFastmcpMajors:
 
     An application has to resolve one fastmcp for everything it installs.
     `fastapi-mcp` 0.4.0 holds `mcp` 1.27, which only fastmcp 3.x fits, while
-    this package is developed against 4.x -- so the window spans both majors and
+    `runsim.agent` is developed against 4.x -- so the window spans both majors and
     only the portable subset of the API may be used. The CI leg
-    `uv run --with 'fastmcp>=3.4,<4' pytest packages/runsim-agent` proves the
+    `uv run --with 'fastmcp>=3.4,<4' pytest tests/agent` proves the
     lower end; these keep the subset honest in between.
     """
 

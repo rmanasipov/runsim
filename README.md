@@ -35,8 +35,8 @@ runsim/
 │   │   ├── base.py           #     Simulator ABC
 │   │   ├── opm.py            #     OPM Flow (native or containerised)
 │   │   ├── jutuldarcy.py     #     JutulDarcy (in process, via juliacall)
-│   │   ├── opendarts.py      #     open-darts, via runsim-adapters
-│   │   ├── dumux.py          #     DuMux, via runsim-adapters
+│   │   ├── opendarts.py      #     open-darts, via runsim.adapters
+│   │   ├── dumux.py          #     DuMux, via runsim.adapters
 │   │   └── __init__.py       #     registry: SIMULATORS, make_simulator(), simulator_info()
 │   ├── cases/                #   WHAT to run
 │   │   ├── base.py           #     Case ABC: prepare / control_spec / apply_controls
@@ -68,18 +68,17 @@ runsim/
 │   │   ├── summary.py        #     SummaryData -- one shape for both simulators
 │   │   ├── store.py          #     RunStore: persist a run, with provenance
 │   │   └── results.py        #     RunResult, compare_series, results_table
-│   └── viz/                  #   figures
-│       ├── comparison.py     #     field/well responses, layer maps, timings
-│       ├── grid3d.py         #     3-D grid and plume rendering (pyvista)
-│       ├── plume.py          #     CO2 plume maps, footprint, producer exposure
-│       ├── progress.py       #     stage performance, waterfalls, mass balance
-│       ├── controls.py       #     well BHP and rate schedules
-│       └── optimization.py   #     convergence, control allocation, breakdowns
-├── packages/                 # uv workspace members: separate distributions
-│   ├── runsim-adapters/      #   DuMux + open-darts adapters, Eclipse result writer,
-│   │                         #   the native/dumux C++ module
-│   └── runsim-agent/         #   the tool layer for AI agents: typed tools,
-│                             #   an MCP server (fastmcp), a pydantic-ai toolset
+│   ├── viz/                  #   figures
+│   │   ├── comparison.py     #     field/well responses, layer maps, timings
+│   │   ├── grid3d.py         #     3-D grid and plume rendering (pyvista)
+│   │   ├── plume.py          #     CO2 plume maps, footprint, producer exposure
+│   │   ├── progress.py       #     stage performance, waterfalls, mass balance
+│   │   ├── controls.py       #     well BHP and rate schedules
+│   │   └── optimization.py   #     convergence, control allocation, breakdowns
+│   ├── adapters/             #   DuMux + open-darts adapters, deck reading and editing,
+│   │                         #   the Eclipse result writer (extra: adapters)
+│   └── agent/                #   the tool layer for AI agents: typed tools, an MCP server
+│                             #   (extra: mcp), a pydantic-ai toolset (extra: agent)
 ├── examples/
 │   ├── run_egg.py            #   Egg through both simulators
 │   ├── run_johansen.py       #   Johansen models through both simulators
@@ -98,7 +97,7 @@ runsim/
 ├── simulators/               # install and run scripts (shell)
 │   ├── common.sh             #   shared helpers, container-engine resolution
 │   ├── setup_env.sh          #   venv, packages, images, Jupyter kernel
-│   ├── opm/  pet/  jutuldarcy/  dumux/
+│   ├── opm/  pet/  jutuldarcy/  dumux/       # dumux/native: the C++ DuMux application
 └── output/                   # generated decks, results, figures (gitignored)
 ```
 
@@ -118,8 +117,8 @@ with the fix in `reason`.
 |---|---|---|---|
 | `opm-flow` | native binary or container | full Eclipse deck | GPL-3.0-or-later |
 | `jutuldarcy` | in process, through Julia | full Eclipse deck | MIT |
-| `open-darts` | `runsim-adapters` | water-oil / black-oil subset | GPL-3.0-or-later (upstream is inconsistent) |
-| `dumux` | `runsim-adapters` + a compiled application | water-oil subset | GPL-3.0-or-later |
+| `open-darts` | `runsim.adapters` (extras `adapters`, `opendarts`) | water-oil / black-oil subset | GPL-3.0-or-later (upstream is inconsistent) |
+| `dumux` | `runsim.adapters` (extra `adapters`) + a compiled application | water-oil subset | GPL-3.0-or-later |
 
 `SIMULATORS` is the registry, all four. `DEFAULT_COMPARISON` is what `run_case` runs unless told
 otherwise — the two that read a full deck, since putting a water-oil-subset backend in a Norne
@@ -128,31 +127,38 @@ comparison would report failures rather than a comparison.
 `jutuldarcy` declares `needs_main_thread`: `import jutuldarcy` boots Julia, which only initialises
 on the main thread. Jobs run in a child process for that reason.
 
-## The workspace: three distributions
+## One package, with extras
 
-This repository is a [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/).
-The core library stays light; the heavy and the optional live beside it, so a plain
-`import runsim` never drags in a simulator or an agent framework.
+`pip install runsim` installs numpy and nothing else. The core library stays light: what is heavy or
+optional is an extra, and a plain `import runsim` never imports a simulator or an agent framework.
 
-| Distribution | What it holds | Depends on |
+| Extra | What it makes usable | Installs |
 |---|---|---|
-| `runsim` | cases, simulators, io, optimize, viz | numpy; everything else is an extra |
-| `runsim-adapters` | DuMux and open-darts adapters, the Eclipse result **writer** | numpy, scipy, resfo |
-| `runsim-agent` | typed tools, the MCP server, the pydantic-ai toolset | runsim, pydantic |
+| `results`, `plots`, `grid3d` | reading Eclipse output, figures, 3-D rendering | resdata; matplotlib; pyvista |
+| `optimize`, `pymoo`, `cma`, `nevergrad`, `optuna` | the search backends | scipy and pymoo; cma; nevergrad; optuna |
+| `adapters` | [`runsim.adapters`](docs/adapters.md): the Eclipse result **writer** that DuMux and open-darts report through | resfo, scipy |
+| `opendarts` | open-darts itself | open-darts |
+| `mcp` | [`runsim.agent`](docs/agent-tools.md) as an MCP server, `runsim-mcp` | pydantic, fastmcp |
+| `agent` | `runsim.agent` as a pydantic-ai toolset | pydantic, pydantic-ai-slim |
 
 ```bash
-uv sync --extra results --extra plots --extra grid3d --extra optimize   # the usual set
-uv sync --extra adapters                                               # + open-darts, DuMux, the Eclipse writer
-uv run runsim-mcp                                                      # the MCP server, on stdio
+pip install "runsim[results,plots,grid3d,optimize]"   # the usual set
+pip install "runsim[adapters]"                        # + DuMux, open-darts, the Eclipse writer
+pip install "runsim[mcp]" && runsim-mcp               # the MCP server, on stdio
 ```
 
-`runsim-agent` depends on `runsim`, so it cannot also be an extra *of* `runsim` -- that is a
-dependency cycle and uv refuses it. It is in the root `dev` dependency-group instead.
-`runsim-adapters` does not depend on `runsim`, so `runsim[adapters]` exists.
+In a checkout the same extras are `uv sync --inexact --extra results --extra plots ...`, and
+`uv run runsim-mcp` starts the server.
+
+A feature whose extra is missing says which one to install: `simulator_info()` gives it as the
+reason DuMux or open-darts cannot run, and `runsim-mcp` prints it and exits.
+
+Until 0.2.0 was released the adapters and the agent layer were two more distributions,
+`runsim-adapters` and `runsim-agent`. They are `runsim.adapters` and `runsim.agent` now.
 
 ### Driving runsim from an agent
 
-`packages/runsim-agent` exposes runsim as 15 MCP tools: `catalog`, `validate_setup`,
+`runsim.agent` exposes runsim as 15 MCP tools ([the full table](docs/agent-tools.md)): `catalog`, `validate_setup`,
 `prepare_case_deck`, `start_simulation`, `start_optimization`, `start_setup_optimization`,
 `read_summary`, `list_runs`, `read_run`, and `job_status` / `list_jobs` / `cancel_job`.
 
@@ -183,7 +189,7 @@ simulator runsim knows nothing about.
 > **If you embed runsim in a threaded server, read this.** `import jutuldarcy` boots Julia, and
 > Julia only initialises on the **main thread** -- off it the import blocks for ever, with no
 > exception to catch. Since `available_simulators()` imports every simulator to read its version,
-> calling it from a worker thread hangs that thread silently. `runsim-agent` probes in a child
+> calling it from a worker thread hangs that thread silently. `runsim.agent` probes in a child
 > process for exactly this reason.
 
 ## Models

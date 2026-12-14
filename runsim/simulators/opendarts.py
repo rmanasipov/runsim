@@ -1,7 +1,7 @@
 """open-darts, through the adapter that writes Eclipse result files.
 
 open-darts has no command-line program and no Eclipse output of its own:
-``runsim-adapters`` builds its model from a deck, runs it, and writes EGRID,
+``runsim.adapters`` builds its model from a deck, runs it, and writes EGRID,
 INIT, UNRST, SMSPEC and UNSMRY. That is what lets the same objectives and the
 same summary reader score it as they score OPM Flow.
 
@@ -17,7 +17,6 @@ slow, and a catalogue must be cheap).
 
 from __future__ import annotations
 
-import importlib.util
 import subprocess
 import sys
 import time
@@ -31,10 +30,10 @@ __all__ = ["OpenDarts"]
 
 
 class OpenDarts(Simulator):
-    """open-darts on an Eclipse deck, via ``runsim-adapters``.
+    """open-darts on an Eclipse deck, via ``runsim.adapters``.
 
-    Needs two things installed: ``runsim-adapters`` (the deck reader, the model
-    builder and the Eclipse writer) and ``open-darts`` itself. ``readiness()``
+    Needs two things installed: the ``adapters`` extra (what the Eclipse writer
+    uses) and ``open-darts`` itself (the ``opendarts`` extra). ``readiness()``
     says which is missing.
 
     **Platform note**, from the adapter's own README: open-darts publishes Linux
@@ -74,17 +73,16 @@ class OpenDarts(Simulator):
     def readiness(self) -> tuple[bool, str]:
         """``(can run now, why not)``, naming whichever piece is missing.
 
-        Nothing is imported: ``find_spec`` answers from the module path. The
-        adapter's own ``available()`` is used for open-darts itself, so there is
-        one source of truth for that message.
+        open-darts is not imported: ``find_spec`` answers from the module path.
+        The adapter's own ``available()`` is used for open-darts itself, so there
+        is one source of truth for that message.
         """
-        if importlib.util.find_spec("runsim.adapters") is None:
-            return False, "runsim-adapters is not installed: pip install 'runsim[adapters]'"
-        try:
-            from runsim.adapters.opendarts.common import available
-        except ImportError as exc:  # pragma: no cover -- a broken adapter install
-            return False, f"the runsim-adapters open-darts module did not import: {exc}"
+        from runsim.adapters import missing_extra
+        from runsim.adapters.opendarts.common import available
 
+        missing = missing_extra()
+        if missing:
+            return False, missing
         ok, why = available()
         if not ok:
             return False, why or "open-darts is not installed"

@@ -13,7 +13,15 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+try:
+    from pydantic import BaseModel, ConfigDict, Field
+except ImportError:
+    # Every module of runsim.agent that needs pydantic gets it through this one, so this is the
+    # one place that has to say which extra installs it.
+    raise ImportError(
+        "runsim.agent needs pydantic, which is not installed: pip install 'runsim[mcp]' "
+        "(the MCP server) or 'runsim[agent]' (the pydantic-ai toolset)"
+    ) from None
 
 __all__ = [
     "SimulatorInfo",

@@ -41,9 +41,8 @@ def find_binary(
         return [found]
     raise DumuxError(
         f"{name} not found. It is a compiled DuMux application that is not built by installing "
-        "runsim-adapters: build it from simulators/dumux/native in the runsim "
-        f"repository (it needs Dune and DuMux), then set {ENV_BINARY} to the command that starts "
-        "it or put it on PATH"
+        "runsim: build it from simulators/dumux/native in the runsim repository (it needs Dune "
+        f"and DuMux), then set {ENV_BINARY} to the command that starts it or put it on PATH"
     )
 
 

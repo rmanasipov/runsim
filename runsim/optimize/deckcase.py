@@ -14,9 +14,9 @@ editing the text of the original (which ``runsim.adapters.optimize_edit``
 already knew how to do). :func:`run_setup` then assembles the problem and solves
 it, so a setup that arrives as JSON can be run.
 
-The deck editing lives in ``runsim-adapters``, a separate distribution, and is
-imported only when a deck is actually written: ``runsim.optimize`` keeps working
-without it, and asking for one raises with the install line.
+The deck editing lives in ``runsim.adapters`` and needs numpy only, so it works on
+a bare install. It is imported when a deck is actually written, not when
+``runsim.optimize`` is.
 """
 
 from __future__ import annotations
@@ -43,13 +43,9 @@ _UNREAD = object()
 
 
 def _editor():
-    """``runsim.adapters.optimize_edit``, or a refusal naming the install line."""
-    try:
-        from runsim.adapters import optimize_edit
-    except ImportError:
-        raise ImportError(
-            "editing a deck needs runsim-adapters: pip install 'runsim[adapters]'"
-        ) from None
+    """``runsim.adapters.optimize_edit``, imported when a deck is first edited."""
+    from runsim.adapters import optimize_edit
+
     return optimize_edit
 
 

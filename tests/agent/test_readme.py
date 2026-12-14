@@ -1,9 +1,10 @@
-"""The package's README against the tools it describes.
+"""The tools page (``docs/agent-tools.md``) against the tools it describes.
 
-The README is the front page on PyPI, and it once said that no tool runs a declarative setup while
-``start_setup_optimization`` was registered and did. Its tool table is hand-written, so this ties it
-to what an agent is actually given: :data:`runsim.agent.tools.TOOLS` and the three job tools each
-frontend adds. A tool added, renamed or removed without the README fails here.
+It was the agent layer's README when that was a distribution, and it once said that no tool runs a
+declarative setup while ``start_setup_optimization`` was registered and did. Its tool table is
+hand-written, so this ties it to what an agent is actually given:
+:data:`runsim.agent.tools.TOOLS` and the three job tools each frontend adds. A tool added, renamed
+or removed without the page fails here.
 """
 
 from __future__ import annotations

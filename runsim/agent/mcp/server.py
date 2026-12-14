@@ -165,7 +165,7 @@ def build_server(*, jobs: JobStore | None = None, name: str = "runsim") -> Any:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Entry point for the ``runsim-mcp`` script."""
+    """Parse the arguments of ``runsim-mcp`` and serve. :func:`runsim.agent.mcp.main` calls this."""
     parser = argparse.ArgumentParser(
         prog="runsim-mcp", description="Serve the runsim tools over MCP."
     )

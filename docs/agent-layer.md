@@ -1,19 +1,20 @@
 # The agent layer
 
 How runsim is offered to an AI agent or to a server that embeds it. The tools themselves are listed in the
-[runsim-agent README](agent-tools.md); this page says why the layer is shaped as it is and what to
+[tools page](agent-tools.md); this page says why the layer is shaped as it is and what to
 know before putting it inside another program.
 
-## Three distributions
+## One package, three installs
 
-| Distribution | Depends on | Who installs it |
+| Install | Brings | Who installs it |
 |---|---|---|
 | `runsim` | numpy; everything else is an extra | everybody |
-| `runsim-adapters` | numpy, scipy, resfo | whoever runs DuMux or open-DARTS, or writes Eclipse result files: `runsim[adapters]` |
-| `runsim-agent` | runsim, pydantic; `fastmcp` and `pydantic-ai-slim` as the extras `mcp` and `agent` | an agent host or an API server |
+| `runsim[adapters]` | resfo and scipy, for `runsim.adapters` | whoever runs DuMux or open-DARTS, or writes Eclipse result files |
+| `runsim[mcp]` or `runsim[agent]` | pydantic, with `fastmcp` or `pydantic-ai-slim`, for `runsim.agent` | an agent host or an API server |
 
-A plain `import runsim` therefore brings in neither a simulator nor an agent framework. `runsim-agent` depends on
-`runsim`, so it cannot be an extra of it; `runsim-adapters` does not, so `runsim[adapters]` exists.
+The agent layer and the adapters are subpackages of `runsim`, not distributions of their own. A plain
+`import runsim` imports neither, so it brings in no simulator and no agent framework; a test checks that, and
+another that a bare install requires numpy only.
 
 ## How the layer is shaped
 

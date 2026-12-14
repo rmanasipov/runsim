@@ -6,8 +6,8 @@ import argparse
 import sys
 from pathlib import Path
 
+from runsim.adapters import missing_extra
 from runsim.adapters.deck import DeckError
-from runsim.adapters.eclipse.writer import write_eclipse
 from runsim.adapters.opendarts.runner import OpenDartsError, run
 
 
@@ -17,6 +17,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-dt-days", type=float, default=10.0)
     args = ap.parse_args(argv)
+    missing = missing_extra()
+    if missing:
+        print(f"Error: {missing}", flush=True)
+        return 1
+    # After the check: the writer imports resfo, which the ``adapters`` extra installs.
+    from runsim.adapters.eclipse.writer import write_eclipse
+
     out = Path(args.out)
     try:
         exp = run(

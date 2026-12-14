@@ -1,17 +1,22 @@
-# runsim-agent
+# runsim.agent: the tools for AI agents
 
 The tool layer over [runsim](../README.md) for AI agents: typed tools, an MCP server and a
-pydantic-ai toolset. A workspace member, not part of the `runsim` package, so the core
-library never depends on an agent framework. [The agent layer](agent-layer.md) gives
-the reasons behind its shape and what to know when embedding it.
+pydantic-ai toolset. It is part of the `runsim` package, and what it needs beyond a bare install
+is an extra, so `import runsim` never imports an agent framework. [The agent layer](agent-layer.md)
+gives the reasons behind its shape and what to know when embedding it.
+
+```bash
+pip install "runsim[mcp]"      # the MCP server: pydantic and fastmcp
+pip install "runsim[agent]"    # the pydantic-ai toolset: pydantic and pydantic-ai-slim
+```
 
 ## Three layers
 
 | Layer | Module | Depends on |
 |---|---|---|
-| The tools, as plain functions | `runsim.agent.tools` | `runsim`, `pydantic` |
-| Those tools as an MCP server | `runsim.agent.mcp` | `+ fastmcp` |
-| Those tools as a pydantic-ai toolset | `runsim.agent.agent` | `+ pydantic-ai` |
+| The tools, as plain functions | `runsim.agent.tools` | `pydantic` (either extra installs it) |
+| Those tools as an MCP server | `runsim.agent.mcp` | `+ fastmcp`: the `mcp` extra |
+| Those tools as a pydantic-ai toolset | `runsim.agent.agent` | `+ pydantic-ai`: the `agent` extra |
 
 Every tool is an ordinary function taking and returning a pydantic model from
 `runsim.agent.schemas`. Both frontends register the same `TOOLS` tuple, so a tool added
@@ -20,9 +25,12 @@ once appears in both, and the layer can be tested without either framework.
 ## Run the MCP server
 
 ```bash
-uv run runsim-mcp                      # stdio, for a client that spawns it
-uv run runsim-mcp --http --port 8765   # streamable HTTP, for a client over a socket
+runsim-mcp                      # stdio, for a client that spawns it
+runsim-mcp --http --port 8765   # streamable HTTP, for a client over a socket
 ```
+
+The command is installed with runsim. Without the `mcp` extra it prints which extra to install and
+exits with status 2. In a checkout, `uv run runsim-mcp` runs it with the development environment.
 
 ## The tools
 
@@ -60,7 +68,7 @@ their schemas do not change. That is the seam for a host's HTTP jobs.
 `validate_setup` takes runsim's declarative `OptimizationSetup` as JSON and says what is wrong
 with it, without simulating anything. `start_setup_optimization` runs one: it refuses a setup
 that does not validate and a simulator that cannot run here, then starts a job that writes each
-candidate's deck by editing the deck the setup names (this needs `runsim-adapters`). The job
+candidate's deck by editing the deck the setup names (`runsim.adapters` does that, and needs no extra). The job
 keeps a checkpoint (`checkpoint.jsonl`) in its output directory, so the same setup submitted
 into the same directory resumes, and a directory holding another setup's checkpoint is refused.
 `start_optimization` is the other path: a built-in case that supplies its own controls.

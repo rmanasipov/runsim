@@ -40,7 +40,7 @@ mcp = ["pydantic>=2.7,<3", "fastmcp>=3.4,<5"]
 agent = ["pydantic>=2.7,<3", "pydantic-ai-slim>=2,<3"]
 
 [project.scripts]
-runsim-mcp = "runsim.agent.mcp.server:main"
+runsim-mcp = "runsim.agent.mcp:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -54,6 +54,7 @@ only-include = [
     "AGENTS.md",
     "CHANGELOG.md",
     "THIRD_PARTY.md",
+    "docs",
     "examples",
     "runsim",
     "runsim.sh",

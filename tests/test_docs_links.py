@@ -18,7 +18,9 @@ ROOT = Path(__file__).parent.parent
 
 #: The pages, and one place each has to be linked from.
 PAGES = {
+    "docs/adapters.md": "README.md",
     "docs/agent-layer.md": "docs/agent-tools.md",
+    "docs/agent-tools.md": "README.md",
     "docs/optimization-setup.md": "README.md",
     "docs/optimization-strategy.md": "README.md",
 }
@@ -80,7 +82,7 @@ def test_each_page_exists_and_is_linked_from_where_a_reader_starts(page: str) ->
 
 
 def test_a_page_a_docstring_names_is_there() -> None:
-    sources = _tracked("runsim/*.py", "packages/*.py")
+    sources = _tracked("runsim/*.py")
     if not sources:
         pytest.skip("not a git checkout")
     named = {

@@ -23,8 +23,6 @@ from runsim.optimize.observed import ObservedData, ObservedRow
 from runsim.optimize.parameters import ParameterSet, ParameterSpec
 from runsim.optimize.terms import MisfitTerm, WeightedObjective
 
-pytest.importorskip("runsim.adapters", reason="DeckCase edits decks through runsim-adapters")
-
 
 @pytest.fixture
 def deck(tmp_path) -> Path:
