@@ -217,9 +217,8 @@ class _Jobs:
 
 
 def test_a_simulation_job_is_given_absolute_paths(tmp_path, monkeypatch):
-    from runsim_agent.schemas import SimulationRequest
-    from runsim_agent.tools import start_simulation
-
+    from runsim.agent.schemas import SimulationRequest
+    from runsim.agent.tools import start_simulation
     from runsim.simulators.opm import OPMFlow
 
     (tmp_path / "CASE.DATA").write_text("RUNSPEC\n")
@@ -234,9 +233,8 @@ def test_a_simulation_job_is_given_absolute_paths(tmp_path, monkeypatch):
 
 
 def test_a_simulation_job_without_an_output_dir_gets_one_beside_the_deck(tmp_path, monkeypatch):
-    from runsim_agent.schemas import SimulationRequest
-    from runsim_agent.tools import start_simulation
-
+    from runsim.agent.schemas import SimulationRequest
+    from runsim.agent.tools import start_simulation
     from runsim.simulators.opm import OPMFlow
 
     (tmp_path / "CASE.DATA").write_text("RUNSPEC\n")
@@ -251,9 +249,8 @@ def test_a_simulation_job_without_an_output_dir_gets_one_beside_the_deck(tmp_pat
 
 
 def test_an_optimisation_job_is_given_absolute_paths(tmp_path, monkeypatch):
-    from runsim_agent.schemas import OptimizationRequest
-    from runsim_agent.tools import start_optimization
-
+    from runsim.agent.schemas import OptimizationRequest
+    from runsim.agent.tools import start_optimization
     from runsim.simulators.opm import OPMFlow
 
     monkeypatch.chdir(tmp_path)
@@ -270,9 +267,8 @@ def test_an_optimisation_job_is_given_absolute_paths(tmp_path, monkeypatch):
 
 
 def test_a_setup_job_is_given_absolute_output_and_store_paths(tmp_path, monkeypatch):
-    from runsim_agent.schemas import SetupRequest
-    from runsim_agent.tools import start_setup_optimization
-
+    from runsim.agent.schemas import SetupRequest
+    from runsim.agent.tools import start_setup_optimization
     from runsim.simulators.opm import OPMFlow
     from tests.test_optimize_recovery import full_setup
 
@@ -296,7 +292,7 @@ def test_a_setup_job_is_given_absolute_output_and_store_paths(tmp_path, monkeypa
 
 
 def test_a_failed_probe_is_not_cached(monkeypatch):
-    from runsim_agent.tools import inventory
+    from runsim.agent.tools import inventory
 
     monkeypatch.setattr(inventory, "_SIMULATOR_CACHE", None)
     answers = iter(
@@ -315,7 +311,7 @@ def test_a_failed_probe_is_not_cached(monkeypatch):
 
 
 def test_a_good_probe_is_still_cached(monkeypatch):
-    from runsim_agent.tools import inventory
+    from runsim.agent.tools import inventory
 
     monkeypatch.setattr(inventory, "_SIMULATOR_CACHE", None)
     calls = []
@@ -338,8 +334,8 @@ def test_a_good_probe_is_still_cached(monkeypatch):
 def test_cancel_job_does_not_promise_a_running_simulator_is_left_to_finish():
     import inspect
 
-    from runsim_agent import agent
-    from runsim_agent.mcp import server
+    from runsim.agent import agent
+    from runsim.agent.mcp import server
 
     text = inspect.getsource(agent) + inspect.getsource(server)
     assert "left to finish" not in text

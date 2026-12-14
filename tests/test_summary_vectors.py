@@ -20,7 +20,7 @@ import pytest
 
 from runsim.io.summary import SummaryData
 
-DATA = Path(__file__).parent.parent / "packages/runsim-adapters/tests/data"
+DATA = Path(__file__).parent.parent / "tests/adapters/data"
 
 
 def synthetic() -> SummaryData:

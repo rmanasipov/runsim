@@ -50,8 +50,8 @@ def test_runsim_says_what_its_metadata_says():
 
 
 def test_runsim_agent_says_what_its_metadata_says():
-    runsim_agent = pytest.importorskip("runsim_agent")
-    assert runsim_agent.__version__ == declared("runsim-agent")
+    runsim.agent = pytest.importorskip("runsim.agent")
+    assert runsim.agent.__version__ == declared("runsim-agent")
 
 
 def test_the_lock_file_was_updated_with_them():

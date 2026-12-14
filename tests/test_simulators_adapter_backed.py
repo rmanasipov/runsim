@@ -104,7 +104,7 @@ class TestTheySayWhyTheyCannotRun:
         monkeypatch.setattr(
             importlib.util,
             "find_spec",
-            lambda name, *a, **k: None if name == "runsim_adapters" else real(name, *a, **k),
+            lambda name, *a, **k: None if name == "runsim.adapters" else real(name, *a, **k),
         )
         ready, reason = make_simulator("open-darts").readiness()
         assert ready is False
@@ -112,7 +112,7 @@ class TestTheySayWhyTheyCannotRun:
 
     def test_open_darts_without_the_package_names_the_package(self, monkeypatch):
         monkeypatch.setattr(
-            "runsim_adapters.opendarts.common.available",
+            "runsim.adapters.opendarts.common.available",
             lambda: (False, "the open-darts package is not installed in this Python environment"),
         )
         ready, reason = make_simulator("open-darts").readiness()
@@ -120,7 +120,7 @@ class TestTheySayWhyTheyCannotRun:
         assert "open-darts" in reason
 
     def test_open_darts_with_everything_present_is_ready(self, monkeypatch):
-        monkeypatch.setattr("runsim_adapters.opendarts.common.available", lambda: (True, None))
+        monkeypatch.setattr("runsim.adapters.opendarts.common.available", lambda: (True, None))
         assert make_simulator("open-darts").readiness() == (True, "")
 
     def test_dumux_without_the_binary_says_where_it_comes_from(self, monkeypatch, tmp_path):
@@ -132,7 +132,7 @@ class TestTheySayWhyTheyCannotRun:
 
         assert ready is False
         assert "RUNSIM_DUMUX_BIN" in reason
-        assert "packages/runsim-adapters/native/dumux" in reason
+        assert "simulators/dumux/native" in reason
         assert "not built by installing" in reason
 
     def test_dumux_with_a_binary_is_ready(self, monkeypatch, tmp_path):
@@ -140,7 +140,7 @@ class TestTheySayWhyTheyCannotRun:
         binary.write_text("#!/bin/sh\n")
         binary.chmod(0o755)
         monkeypatch.setattr(
-            "runsim_adapters.dumux.runner.find_binary", lambda *a, **k: [str(binary)]
+            "runsim.adapters.dumux.runner.find_binary", lambda *a, **k: [str(binary)]
         )
         assert make_simulator("dumux").readiness() == (True, "")
 
@@ -191,7 +191,7 @@ class TestOpenDartsInvokesTheAdapter:
         make_simulator("open-darts").run(deck, tmp_path / "out")
 
         assert "-m" in seen["command"]
-        assert "runsim_adapters.opendarts" in seen["command"]
+        assert "runsim.adapters.opendarts" in seen["command"]
         assert "--deck" in seen["command"] and "--out" in seen["command"]
 
     def test_max_dt_days_reaches_the_command(self, tmp_path, monkeypatch):
@@ -322,9 +322,8 @@ class TestDuMuxSimulateCallsTheAdapterAsItIsWritten:
     directory."""
 
     def test_simulate_hands_the_deck_and_directory_to_run(self, tmp_path, monkeypatch):
-        import runsim_adapters.dumux as adapter
-        import runsim_adapters.eclipse.writer as writer
-
+        import runsim.adapters.dumux as adapter
+        import runsim.adapters.eclipse.writer as writer
         from runsim.simulators.dumux import DuMux
 
         seen: dict = {}

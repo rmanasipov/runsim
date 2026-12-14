@@ -10,7 +10,7 @@ agent had nothing to hand it.
 :class:`DeckCase` is that missing object. It turns a
 :class:`~runsim.optimize.parameters.ParameterSet` into a ``ControlSpec`` (which
 ``ParameterSet`` already knew how to do) and writes each candidate's deck by
-editing the text of the original (which ``runsim_adapters.optimize_edit``
+editing the text of the original (which ``runsim.adapters.optimize_edit``
 already knew how to do). :func:`run_setup` then assembles the problem and solves
 it, so a setup that arrives as JSON can be run.
 
@@ -43,9 +43,9 @@ _UNREAD = object()
 
 
 def _editor():
-    """``runsim_adapters.optimize_edit``, or a refusal naming the install line."""
+    """``runsim.adapters.optimize_edit``, or a refusal naming the install line."""
     try:
-        from runsim_adapters import optimize_edit
+        from runsim.adapters import optimize_edit
     except ImportError:
         raise ImportError(
             "editing a deck needs runsim-adapters: pip install 'runsim[adapters]'"

@@ -16,13 +16,6 @@ resolution-markers = [
     "python_full_version < '3.12' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
-[manifest]
-members = [
-    "runsim",
-    "runsim-adapters",
-    "runsim-agent",
-]
-
 [[package]]
 name = "about-time"
 version = "4.2.1"
@@ -3694,7 +3687,13 @@ dependencies = [
 
 [package.optional-dependencies]
 adapters = [
-    { name = "runsim-adapters" },
+    { name = "resfo" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+agent = [
+    { name = "pydantic" },
+    { name = "pydantic-ai-slim" },
 ]
 cma = [
     { name = "cma" },
@@ -3708,6 +3707,10 @@ grid3d = [
 jutuldarcy = [
     { name = "jutuldarcy" },
 ]
+mcp = [
+    { name = "fastmcp" },
+    { name = "pydantic" },
+]
 nevergrad = [
     { name = "nevergrad" },
 ]
@@ -3717,6 +3720,9 @@ notebooks = [
     { name = "nbformat" },
     { name = "pandas" },
     { name = "pyvista" },
+]
+opendarts = [
+    { name = "open-darts" },
 ]
 optimize = [
     { name = "pymoo" },
@@ -3742,14 +3748,14 @@ dev = [
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "ruff" },
-    { name = "runsim-adapters" },
-    { name = "runsim-agent", extra = ["agent", "mcp"] },
+    { name = "runsim", extra = ["adapters", "agent", "mcp"] },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "cma", marker = "extra == 'cma'" },
     { name = "cmaes", marker = "extra == 'optuna'" },
+    { name = "fastmcp", marker = "extra == 'mcp'", specifier = ">=3.4,<5" },
     { name = "ipykernel", marker = "extra == 'notebooks'" },
     { name = "jutuldarcy", marker = "extra == 'jutuldarcy'" },
     { name = "matplotlib", marker = "extra == 'notebooks'" },
@@ -3757,90 +3763,31 @@ requires-dist = [
     { name = "nbformat", marker = "extra == 'notebooks'" },
     { name = "nevergrad", marker = "extra == 'nevergrad'" },
     { name = "numpy" },
+    { name = "open-darts", marker = "extra == 'opendarts'" },
     { name = "openpyxl", marker = "extra == 'excel'" },
     { name = "optuna", marker = "extra == 'optuna'" },
     { name = "pandas", marker = "extra == 'notebooks'" },
+    { name = "pydantic", marker = "extra == 'agent'", specifier = ">=2.7,<3" },
+    { name = "pydantic", marker = "extra == 'mcp'", specifier = ">=2.7,<3" },
+    { name = "pydantic-ai-slim", marker = "extra == 'agent'", specifier = ">=2,<3" },
     { name = "pymoo", marker = "extra == 'optimize'" },
     { name = "pymoo", marker = "extra == 'pymoo'" },
     { name = "pyvista", marker = "extra == 'grid3d'" },
     { name = "pyvista", marker = "extra == 'notebooks'" },
     { name = "resdata", marker = "extra == 'results'" },
-    { name = "runsim-adapters", marker = "extra == 'adapters'", editable = "packages/runsim-adapters" },
+    { name = "resfo", marker = "extra == 'adapters'", specifier = ">=4.0" },
+    { name = "scipy", marker = "extra == 'adapters'", specifier = ">=1.11" },
     { name = "scipy", marker = "extra == 'optimize'" },
 ]
-provides-extras = ["results", "plots", "grid3d", "notebooks", "jutuldarcy", "pymoo", "optimize", "cma", "nevergrad", "optuna", "excel", "adapters"]
+provides-extras = ["results", "plots", "grid3d", "notebooks", "jutuldarcy", "pymoo", "optimize", "cma", "nevergrad", "optuna", "excel", "adapters", "opendarts", "mcp", "agent"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "ruff" },
-    { name = "runsim-adapters", editable = "packages/runsim-adapters" },
-    { name = "runsim-agent", extras = ["mcp", "agent"], editable = "packages/runsim-agent" },
+    { name = "runsim", extras = ["adapters", "mcp", "agent"] },
 ]
-
-[[package]]
-name = "runsim-adapters"
-version = "0.2.0.dev0"
-source = { editable = "packages/runsim-adapters" }
-dependencies = [
-    { name = "numpy" },
-    { name = "resfo" },
-    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-]
-
-[package.optional-dependencies]
-dev = [
-    { name = "pytest" },
-]
-opendarts = [
-    { name = "open-darts" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "numpy" },
-    { name = "open-darts", marker = "extra == 'opendarts'" },
-    { name = "pytest", marker = "extra == 'dev'" },
-    { name = "resfo", specifier = ">=4.0" },
-    { name = "scipy", specifier = ">=1.11" },
-]
-provides-extras = ["opendarts", "dev"]
-
-[[package]]
-name = "runsim-agent"
-version = "0.2.0.dev0"
-source = { editable = "packages/runsim-agent" }
-dependencies = [
-    { name = "pydantic" },
-    { name = "runsim" },
-]
-
-[package.optional-dependencies]
-agent = [
-    { name = "pydantic-ai-slim" },
-]
-dev = [
-    { name = "fastmcp" },
-    { name = "pydantic-ai-slim" },
-    { name = "pytest" },
-]
-mcp = [
-    { name = "fastmcp" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "fastmcp", marker = "extra == 'dev'", specifier = ">=3.4,<5" },
-    { name = "fastmcp", marker = "extra == 'mcp'", specifier = ">=3.4,<5" },
-    { name = "pydantic", specifier = ">=2.7,<3" },
-    { name = "pydantic-ai-slim", marker = "extra == 'agent'", specifier = ">=2,<3" },
-    { name = "pydantic-ai-slim", marker = "extra == 'dev'", specifier = ">=2,<3" },
-    { name = "pytest", marker = "extra == 'dev'" },
-    { name = "runsim", editable = "." },
-]
-provides-extras = ["mcp", "agent", "dev"]
 
 [[package]]
 name = "scikit-learn"

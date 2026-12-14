@@ -258,9 +258,8 @@ def test_a_setups_signature_still_works_when_the_deck_is_not_there_yet():
 
 # 11. A setup job keeps a checkpoint, as the job layer's messages say it does.
 def test_a_setup_job_runs_with_a_checkpoint_cache(tmp_path, monkeypatch):
-    from runsim_agent.work import run_setup_optimization
-
     import runsim.optimize as optimize_module
+    from runsim.agent.work import run_setup_optimization
     from runsim.optimize.checkpoint import EvaluationCache
     from tests.test_optimize_recovery import full_setup
 
@@ -323,9 +322,8 @@ def test_a_spec_only_option_does_not_reach_a_strict_deck_writer(tmp_path):
 
 # 13. The checkpoint sits where the evaluations do, however the directory was written.
 def test_a_relative_output_directory_gets_its_checkpoint_beside_the_runs(tmp_path, monkeypatch):
-    from runsim_agent.work import run_setup_optimization
-
     import runsim.optimize as optimize_module
+    from runsim.agent.work import run_setup_optimization
     from tests.test_optimize_recovery import full_setup
 
     seen: dict = {}
@@ -394,9 +392,8 @@ def test_a_relative_deck_path_signs_like_its_absolute_form(tmp_path, monkeypatch
 
 
 def test_a_setup_job_is_given_an_absolute_deck_path(tmp_path, monkeypatch):
-    from runsim_agent.schemas import SetupRequest
-    from runsim_agent.tools import start_setup_optimization
-
+    from runsim.agent.schemas import SetupRequest
+    from runsim.agent.tools import start_setup_optimization
     from runsim.simulators.opm import OPMFlow
     from tests.test_optimize_recovery import full_setup
 

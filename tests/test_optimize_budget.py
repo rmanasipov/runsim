@@ -29,7 +29,7 @@ from tests.test_optimize_deckcase import DeckReadingSimulator, a_setup, rate_par
 
 @pytest.fixture
 def deck(tmp_path):
-    from runsim_adapters import testcases
+    from runsim.adapters import testcases
 
     return testcases.write(tmp_path / "base", name="WO")
 
@@ -173,7 +173,7 @@ class TestTheSoftStop:
 class TestTheHardBackstop:
     @pytest.fixture
     def store(self, tmp_path):
-        from runsim_agent.jobs import JobStore
+        from runsim.agent.jobs import JobStore
 
         return JobStore(tmp_path / "jobs")
 
@@ -188,7 +188,7 @@ class TestTheHardBackstop:
         )
 
     def running_job(self, store, job_id: str, *, hard_deadline: float | None):
-        from runsim_agent.jobs import _process_identity
+        from runsim.agent.jobs import _process_identity
 
         process = self.sleeper()
         record = {
@@ -201,7 +201,7 @@ class TestTheHardBackstop:
             "output_dir": None,
             "result": None,
             "pid": process.pid,
-            "entrypoint": "runsim_agent.work:run_setup_optimization",
+            "entrypoint": "runsim.agent.work:run_setup_optimization",
             "process_identity": _process_identity(process.pid),
             "hard_deadline": hard_deadline,
         }
@@ -209,12 +209,12 @@ class TestTheHardBackstop:
         return process
 
     def test_the_deadline_is_the_budget_times_the_factor(self, store, monkeypatch):
-        from runsim_agent import jobs as jobs_module
+        from runsim.agent import jobs as jobs_module
 
         monkeypatch.setattr(jobs_module.time, "time", lambda: 1000.0)
         job = store.submit(
             "optimization",
-            "runsim_agent.work:run_simulation",
+            "runsim.agent.work:run_simulation",
             {"deck": "/nowhere/X.DATA"},
             budget_minutes=10.0,
         )

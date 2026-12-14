@@ -33,11 +33,11 @@ ROOT = Path(__file__).parent.parent
 #: Each distribution: where it is built from, and where its wheel's files live in the checkout.
 DISTRIBUTIONS = {
     "runsim": (ROOT, ROOT),
-    "runsim_adapters": (
+    "runsim.adapters": (
         ROOT / "packages" / "runsim-adapters",
         ROOT / "packages" / "runsim-adapters" / "src",
     ),
-    "runsim_agent": (
+    "runsim.agent": (
         ROOT / "packages" / "runsim-agent",
         ROOT / "packages" / "runsim-agent" / "src",
     ),
@@ -64,7 +64,7 @@ ALLOWED = {
 #: The same for every distribution's source archive.
 ALLOWED_TOP = {
     "runsim": ALLOWED,
-    "runsim_adapters": {
+    "runsim.adapters": {
         ".gitignore",
         "LICENSE",
         "PKG-INFO",
@@ -74,7 +74,7 @@ ALLOWED_TOP = {
         "src",
         "tests",
     },
-    "runsim_agent": {
+    "runsim.agent": {
         ".gitignore",
         "LICENSE",
         "PKG-INFO",
@@ -308,7 +308,7 @@ def test_the_three_install_together_from_the_built_files_alone(
         [
             str(python),
             "-c",
-            "import runsim, runsim_adapters, runsim_agent\n"
+            "import runsim, runsim.adapters, runsim.agent\n"
             "from importlib.metadata import version\n"
             "print(*(version(n) for n in ('runsim', 'runsim-adapters', 'runsim-agent')))",
         ],

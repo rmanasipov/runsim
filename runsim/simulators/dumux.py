@@ -2,7 +2,7 @@
 
 DuMux has no general-purpose executable: each application compiles to its own
 binary. ``runsim-adapters`` ships one (``runsim_dumux_wo``, built from
-``packages/runsim-adapters/native/dumux``) that reads the supported deck subset,
+``simulators/dumux/native``) that reads the supported deck subset,
 and writes Eclipse result files so the same objectives score it.
 
 The binary is found by ``$RUNSIM_DUMUX_BIN`` or on ``PATH``. It is not built by
@@ -28,7 +28,7 @@ DUMUX_APPLICATION = "runsim_dumux_wo"
 class DuMux(Simulator):
     """Run DuMux on an Eclipse deck.
 
-    ``simulate`` goes through ``runsim_adapters.dumux``: stage the deck, write
+    ``simulate`` goes through ``runsim.adapters.dumux``: stage the deck, write
     the application's input, run it, collect the results and write the Eclipse
     files. ``run`` remains the raw, process-shaped call.
 
@@ -66,8 +66,8 @@ class DuMux(Simulator):
         (``mpirun -n 4 runsim_dumux_wo``), which is what the adapter returns.
         """
         try:
-            from runsim_adapters.dumux import DumuxError
-            from runsim_adapters.dumux.runner import find_binary
+            from runsim.adapters.dumux import DumuxError
+            from runsim.adapters.dumux.runner import find_binary
         except ImportError:
             return None  # the adapter is not installed; readiness() says so
         try:
@@ -80,20 +80,20 @@ class DuMux(Simulator):
 
         Needs both the adapter and the compiled application. The binary is not
         built by installing runsim -- it comes from
-        ``packages/runsim-adapters/native/dumux`` or the image -- so a missing
+        ``simulators/dumux/native`` or the image -- so a missing
         one is the usual case and the reason says what to do.
         """
         import importlib.util
 
-        if importlib.util.find_spec("runsim_adapters") is None:
+        if importlib.util.find_spec("runsim.adapters") is None:
             return False, "runsim-adapters is not installed: pip install 'runsim[adapters]'"
         # find_binary lives in .runner; it is not re-exported from the package.
         # The import is deliberately not wrapped: find_spec above already proved
         # the adapter is installed, so a failure here is a bug in this file, and
         # reporting it as "DuMux is unavailable" would hide it -- which is what
         # a broad handler here did do until it was noticed.
-        from runsim_adapters.dumux import DumuxError
-        from runsim_adapters.dumux.runner import find_binary
+        from runsim.adapters.dumux import DumuxError
+        from runsim.adapters.dumux.runner import find_binary
 
         try:
             find_binary(self._binary)
@@ -135,8 +135,8 @@ class DuMux(Simulator):
                 message=reason,
             )
 
-        from runsim_adapters.dumux import run
-        from runsim_adapters.eclipse.writer import write_eclipse
+        from runsim.adapters.dumux import run
+        from runsim.adapters.eclipse.writer import write_eclipse
 
         output_dir.mkdir(parents=True, exist_ok=True)
         start = time.perf_counter()

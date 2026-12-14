@@ -18,7 +18,7 @@ ROOT = Path(__file__).parent.parent
 
 #: The pages, and one place each has to be linked from.
 PAGES = {
-    "docs/agent-layer.md": "packages/runsim-agent/README.md",
+    "docs/agent-layer.md": "docs/agent-tools.md",
     "docs/optimization-setup.md": "README.md",
     "docs/optimization-strategy.md": "README.md",
 }

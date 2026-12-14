@@ -16,7 +16,7 @@ import pytest
 from runsim.io import fields
 from runsim.optimize.terms import FieldTerm
 
-DATA = Path(__file__).parent.parent / "packages/runsim-adapters/tests/data"
+DATA = Path(__file__).parent.parent / "tests/adapters/data"
 
 
 @pytest.fixture(autouse=True)

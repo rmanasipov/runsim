@@ -30,15 +30,17 @@ nevergrad = ["nevergrad"]
 optuna = ["optuna", "cmaes"]
 # Reading observed data from .xlsx files.
 excel = ["openpyxl"]
-# DuMux and open-darts adapters and the Eclipse result writer.
-adapters = ["runsim-adapters"]
+# runsim.adapters: the DuMux and open-darts adapters, deck editing and the Eclipse result writer.
+adapters = ["scipy>=1.11", "resfo>=4.0"]
+# open-darts itself, for the OpenDarts simulator (Linux amd64 wheels from 1.2.0).
+opendarts = ["open-darts"]
+# runsim.agent over MCP: the runsim-mcp server. fastmcp 3 and 4 are both supported.
+mcp = ["pydantic>=2.7,<3", "fastmcp>=3.4,<5"]
+# runsim.agent as a pydantic-ai toolset.
+agent = ["pydantic>=2.7,<3", "pydantic-ai-slim>=2,<3"]
 
-[tool.uv.workspace]
-members = ["packages/*"]
-
-[tool.uv.sources]
-runsim-adapters = { workspace = true }
-runsim-agent = { workspace = true }
+[project.scripts]
+runsim-mcp = "runsim.agent.mcp.server:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -60,16 +62,12 @@ only-include = [
 ]
 
 [dependency-groups]
-# runsim-agent is a workspace member that depends on runsim, so it cannot be an
-# extra of runsim (that is a cycle). A dev group installs it for the test suite.
 dev = [
     "pytest",
     "ruff",
     "pre-commit",
-    # The members, with the extras their test suites need: fastmcp and
-    # pydantic-ai come in through runsim-agent, not through runsim itself.
-    "runsim-agent[mcp,agent]",
-    "runsim-adapters",
+    # The extras the tests of runsim.adapters and runsim.agent need.
+    "runsim[adapters,mcp,agent]",
 ]
 
 [tool.ruff]
@@ -79,5 +77,14 @@ line-length = 99
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
 
+# runsim.adapters and runsim.agent were separate distributions with a line length of 100 and no
+# check on it. Their code is formatted to 99 like the rest; the comment and docstring lines the
+# formatter does not rewrap are left as they were written.
+[tool.ruff.lint.per-file-ignores]
+"runsim/adapters/**" = ["E501"]
+"runsim/agent/**" = ["E501"]
+"tests/adapters/**" = ["E501"]
+"tests/agent/**" = ["E501"]
+
 [tool.pytest.ini_options]
-testpaths = ["tests", "packages/runsim-adapters/tests", "packages/runsim-agent/tests"]
+testpaths = ["tests"]

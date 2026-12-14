@@ -5,7 +5,7 @@ open-darts has no command-line program and no Eclipse output of its own:
 INIT, UNRST, SMSPEC and UNSMRY. That is what lets the same objectives and the
 same summary reader score it as they score OPM Flow.
 
-The run goes through ``python -m runsim_adapters.opendarts`` rather than calling
+The run goes through ``python -m runsim.adapters.opendarts`` rather than calling
 the adapter in process. Two reasons: :meth:`Simulator.run` is defined as the
 process-shaped call and must return a ``CompletedProcess``, and a C++ solver in
 the caller's process is worth isolating anyway.
@@ -78,10 +78,10 @@ class OpenDarts(Simulator):
         adapter's own ``available()`` is used for open-darts itself, so there is
         one source of truth for that message.
         """
-        if importlib.util.find_spec("runsim_adapters") is None:
+        if importlib.util.find_spec("runsim.adapters") is None:
             return False, "runsim-adapters is not installed: pip install 'runsim[adapters]'"
         try:
-            from runsim_adapters.opendarts.common import available
+            from runsim.adapters.opendarts.common import available
         except ImportError as exc:  # pragma: no cover -- a broken adapter install
             return False, f"the runsim-adapters open-darts module did not import: {exc}"
 
@@ -134,7 +134,7 @@ class OpenDarts(Simulator):
         command = [
             sys.executable,
             "-m",
-            "runsim_adapters.opendarts",
+            "runsim.adapters.opendarts",
             "--deck",
             str(deck_file),
             "--out",
