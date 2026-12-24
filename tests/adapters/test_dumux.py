@@ -256,6 +256,31 @@ def test_binary_lookup(monkeypatch, tmp_path):
     assert find_binary(["x", "y"]) == ["x", "y"] and find_binary("z") == ["z"]
 
 
+def test_a_relative_path_is_made_absolute(monkeypatch, tmp_path):
+    """The run starts in its work directory, where a path relative to the caller's leads elsewhere."""
+    exe = tmp_path / "build" / "run.sh"
+    exe.parent.mkdir()
+    exe.write_text("#!/bin/sh\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("RUNSIM_DUMUX_BIN", "build/run.sh --flag build/other")
+
+    assert find_binary() == [str(exe), "--flag", "build/other"]
+    assert find_binary("./build/run.sh") == [str(exe)]
+
+
+@pytest.mark.parametrize("named", ["", "runsim_dumux_wo --flag"])
+def test_a_program_on_a_relative_path_entry_is_made_absolute(monkeypatch, tmp_path, named):
+    exe = tmp_path / "build" / "runsim_dumux_wo"
+    exe.parent.mkdir()
+    exe.write_text("#!/bin/sh\n")
+    exe.chmod(0o755)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", "build")
+    monkeypatch.setenv("RUNSIM_DUMUX_BIN", named)
+
+    assert find_binary()[0] == str(exe)
+
+
 # ── the real application, when one is available ───────────────────────────────
 
 

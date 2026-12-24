@@ -28,7 +28,7 @@ installs runsim too; a bare install is numpy and pure Python.
 from runsim.adapters import dumux, opendarts
 from runsim.adapters.eclipse.writer import write_eclipse
 
-exp = dumux.run("CASE.DATA", "work/", binary="images/dumux/run.sh")      # or opendarts.run(...)
+exp = dumux.run("CASE.DATA", "work/", binary="/path/to/runsim_dumux_wo")      # or opendarts.run(...)
 write_eclipse(exp, "work/")
 ```
 
@@ -36,7 +36,7 @@ write_eclipse(exp, "work/")
 
 ```bash
 pytest tests/adapters                                         # no simulator needed (fake application, fake physics)
-RUNSIM_DUMUX_BIN=images/dumux/run.sh pytest tests/adapters    # + the real DuMux image against OPM Flow's numbers
+RUNSIM_DUMUX_BIN=/path/to/runsim_dumux_wo pytest tests/adapters   # + the real DuMux against OPM Flow's numbers
 <python with open-darts> -m pytest tests/adapters             # + the real open-darts run
 ```
 

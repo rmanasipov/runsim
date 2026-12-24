@@ -27,23 +27,53 @@ class DumuxError(RuntimeError):
 
 
 def find_binary(
-    binary: str | Sequence[str] | None = None, *, three_phase: bool = False
+    binary: str | os.PathLike | Sequence[str] | None = None, *, three_phase: bool = False
 ) -> list[str]:
-    """The command that starts the application: ``binary`` if given, else ``$RUNSIM_DUMUX_BIN``, else PATH."""
+    """The command that starts the application: ``binary`` if given, else ``$RUNSIM_DUMUX_BIN``, else PATH.
+
+    Its first word is absolute when it is found: the run starts in its work directory, where a path (or an entry
+    of PATH) relative to the caller's would lead elsewhere. Whether it can start is :func:`why_not_startable`.
+    """
     if binary:
-        return [binary] if isinstance(binary, str) else list(binary)
+        one = isinstance(binary, str | os.PathLike)
+        return _absolute([os.fspath(binary)] if one else list(binary))
     env = os.environ.get(ENV_BINARY, "").strip()
     if env:
-        return env.split()
+        return _absolute(env.split())
     name = BINARY_NAME_GAS if three_phase else BINARY_NAME
     found = shutil.which(name)
     if found:
-        return [found]
+        return _absolute([found])
     raise DumuxError(
         f"{name} not found. It is a compiled DuMux application that is not built by installing "
         "runsim: build it from simulators/dumux/native in the runsim repository (it needs Dune "
         f"and DuMux), then set {ENV_BINARY} to the command that starts it or put it on PATH"
     )
+
+
+def _absolute(command: list[str]) -> list[str]:
+    """``command`` with its first word absolute, or unchanged when nothing is found under that name."""
+    first = command[0]
+    found = shutil.which(first)
+    if not found and os.path.dirname(first) and os.path.exists(first):
+        found = first  # there, but not executable: the reason should name the whole path
+    return [os.path.abspath(found), *command[1:]] if found else command
+
+
+def why_not_startable(binary: str | os.PathLike | Sequence[str] | None = None) -> str:
+    """Why the command :func:`find_binary` gives cannot be started here, or ``""`` when it can.
+
+    Looks for its first word only, as an executable file or on PATH, and starts nothing. What a launcher is told
+    to start (an image, a program inside it) stays unknown until the run.
+    """
+    try:
+        first = find_binary(binary)[0]
+    except DumuxError as exc:
+        return str(exc)
+    if shutil.which(first):
+        return ""
+    source = "" if binary else f" (from {ENV_BINARY})"
+    return f"DuMux cannot be started: {first}{source} is not an executable file and is not on PATH"
 
 
 _ERROR = re.compile(r"(Dune reported error|terminate called|what\(\):|Error)", re.I)
@@ -153,6 +183,7 @@ __all__ = [
     "collect",
     "failure_message",
     "find_binary",
+    "why_not_startable",
     "prepare",
     "run",
 ]

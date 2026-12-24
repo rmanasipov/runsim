@@ -819,13 +819,15 @@ BCPROP
 #: frozen solution. ``tests/test_spe11a_case.py`` pins its absence, and
 #: :class:`~runsim.simulators.opm.OPMFlow` now reports unconverged steps.
 #:
-#: **``newton_max_iterations = 6`` is what keeps the run alive.** At OPM's default
+#: **``newton_max_iterations = 6`` cuts a diverging step early.** At OPM's default
 #: of 20, a Newton iteration that is going wrong keeps going: the residual climbs
 #: (CNV 7e-2, 1e2, 1e5, 4e6 over four iterations, measured) until a density is
 #: not finite, and the container's OPM build *aborts the process* on
 #: ``assert(isfinite(fluidState_.density(phaseIdx)))`` where a build without
-#: assertions would cut the step. Capped at 6, the step is cut first. Measured at
-#: 56 x 24: aborts after 6 s without it, finishes in 26 s with it.
+#: assertions would cut the step. Capped at 6, the step is cut first. An earlier
+#: set of flags aborted 56 x 24 after 6 s uncapped. The flags below do not: uncapped
+#: they finish it with every step converged (4,329 steps, against 4,633 capped).
+#: The cap stays for the finer grids, which have not been run without it.
 #:
 #: What is left out of the benchmark's list, on purpose: ``mpirun``, the metis
 #: partitioning and the NLDD nonlinear solver (it aborted OPM on that same
