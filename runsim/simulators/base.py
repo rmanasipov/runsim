@@ -110,9 +110,14 @@ class Simulator(ABC):
         """Return the simulator version string."""
         if not self.is_available():
             return "not installed"
+        return self._version_of(self.executable)
+
+    @staticmethod
+    def _version_of(executable: str | Path | None) -> str:
+        """The first line ``executable --version`` prints, or ``unknown``."""
         try:
             result = subprocess.run(
-                [str(self.executable), "--version"],
+                [str(executable), "--version"],
                 capture_output=True,
                 text=True,
                 timeout=30,

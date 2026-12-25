@@ -34,7 +34,7 @@ class DuMux(Simulator):
 
     Usage:
         sim = DuMux()                                  # finds the binary
-        sim = DuMux(executable="images/dumux/run.sh")   # or name it
+        sim = DuMux(executable="/path/to/runsim_dumux_wo")   # or name it
         result = sim.simulate("CASE.DATA", "out/")
     """
 
@@ -46,7 +46,7 @@ class DuMux(Simulator):
     can_cancel = True
     reports_progress = False
 
-    def __init__(self, executable: str | None = None):
+    def __init__(self, executable: str | Path | None = None):
         # Kept so readiness() and simulate() can ask the adapter to resolve it
         # the way the adapter does for everyone else ($RUNSIM_DUMUX_BIN, PATH).
         self._binary = executable
@@ -74,15 +74,22 @@ class DuMux(Simulator):
             return None
 
     def is_available(self) -> bool:
-        """True when the application is a file and its results can be written.
+        """The answer of :meth:`readiness`, without the reason.
 
-        The base class's file test, and the ``adapters`` extra: a binary that is there is not
-        enough without what writes the result files, and ``is_available()`` saying yes while
-        ``simulate()`` refuses is the kind of disagreement this class has had before.
+        Not the base class's file test: ``$RUNSIM_DUMUX_BIN`` may hold a launcher
+        (``podman run ... image``), whose first word is a name on ``PATH`` and no file here.
         """
-        from runsim.adapters import missing_extra
+        return self.readiness()[0]
 
-        return not missing_extra() and super().is_available()
+    def version(self) -> str:
+        """The version of the application a run would start now.
+
+        ``unknown`` behind a launcher: the version it prints would be its own.
+        """
+        command = self._adapter_command()
+        if not command or not self.is_available():
+            return "not installed"
+        return "unknown" if len(command) > 1 else self._version_of(command[0])
 
     def readiness(self) -> tuple[bool, str]:
         """``(can run now, why not)``.
@@ -90,26 +97,17 @@ class DuMux(Simulator):
         Needs the ``adapters`` extra, which writes the result files, and the
         compiled application. The binary is not built by installing runsim -- it
         comes from ``simulators/dumux/native`` or the image -- so a missing one is
-        the usual case and the reason says what to do.
+        the usual case and the reason says what to do. Starts nothing.
         """
-        from runsim.adapters import missing_extra
-
-        missing = missing_extra()
-        if missing:
-            return False, missing
-        # find_binary lives in .runner; it is not re-exported from the package.
-        # The import is deliberately not wrapped: the adapter is part of runsim,
+        # The imports are deliberately not wrapped: the adapter is part of runsim,
         # so a failure here is a bug in this file, and reporting it as "DuMux is
         # unavailable" would hide it -- which is what a broad handler here did do
         # until it was noticed.
-        from runsim.adapters.dumux import DumuxError
-        from runsim.adapters.dumux.runner import find_binary
+        from runsim.adapters import missing_extra
+        from runsim.adapters.dumux.runner import why_not_startable
 
-        try:
-            find_binary(self._binary)
-        except DumuxError as exc:
-            return False, str(exc)
-        return True, ""
+        reason = missing_extra() or why_not_startable(self._binary)
+        return not reason, reason
 
     def simulate(
         self,

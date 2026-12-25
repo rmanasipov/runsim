@@ -12,6 +12,7 @@ what is pinned here is that they say so *usefully* rather than failing obscurely
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -23,6 +24,7 @@ from runsim.simulators import (
     canonical_name,
     make_simulator,
 )
+from runsim.simulators.dumux import DuMux
 
 
 class TestTheyAreInTheRegistry:
@@ -159,7 +161,7 @@ class TestTheySayWhyTheyCannotRun:
             "from runsim.adapters.opendarts.__main__ import main\n"
             f"raise SystemExit(main(['--deck', 'CASE.DATA', '--out', {str(tmp_path)!r}]))\n"
         )
-        done = subprocess.run(["python3", "-c", code], capture_output=True, text=True)
+        done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
 
         assert done.returncode == 1
         assert "pip install 'runsim[adapters]'" in done.stdout
@@ -211,6 +213,86 @@ class TestTheySayWhyTheyCannotRun:
         )
         assert make_simulator("dumux").readiness() == (True, "")
 
+    @staticmethod
+    def _script(path, body="exit 0", mode=0o755):
+        path.write_text(f"#!/bin/sh\n{body}\n")
+        path.chmod(mode)
+        return path
+
+    def test_dumux_named_by_argument_has_to_exist(self, monkeypatch, tmp_path):
+        monkeypatch.delenv("RUNSIM_DUMUX_BIN", raising=False)
+        dumux = DuMux(executable=str(tmp_path / "gone"))
+
+        ready, reason = dumux.readiness()
+
+        assert ready is False
+        assert str(tmp_path / "gone") in reason
+        assert "RUNSIM_DUMUX_BIN" not in reason, "the variable did not name it"
+        assert dumux.is_available() is False
+
+    def test_dumux_named_by_the_variable_has_to_exist(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("RUNSIM_DUMUX_BIN", str(tmp_path / "gone"))
+        dumux = make_simulator("dumux")
+
+        ready, reason = dumux.readiness()
+
+        assert ready is False
+        assert str(tmp_path / "gone") in reason
+        assert "RUNSIM_DUMUX_BIN" in reason, "it has to say where the name came from"
+        assert dumux.is_available() is False
+
+    def test_dumux_that_is_not_executable_is_not_ready(self, monkeypatch, tmp_path):
+        binary = self._script(tmp_path / "runsim_dumux_wo", mode=0o644)
+        monkeypatch.setenv("RUNSIM_DUMUX_BIN", str(binary))
+        dumux = make_simulator("dumux")
+
+        assert dumux.readiness()[0] is False
+        assert dumux.is_available() is False
+
+    def test_dumux_behind_a_launcher_is_available(self, monkeypatch, tmp_path):
+        """The variable may hold ``podman run ... image``: the first word is found on ``PATH``."""
+        ran = tmp_path / "ran"
+        self._script(tmp_path / "launch", f"touch '{ran}'; echo launcher 9.9")
+        monkeypatch.setenv("PATH", str(tmp_path), prepend=":")
+        monkeypatch.setenv("RUNSIM_DUMUX_BIN", "launch run --rm image")
+        dumux = make_simulator("dumux")
+
+        assert dumux.readiness() == (True, "")
+        assert dumux.is_available() is True
+        assert dumux.version() == "unknown", "the launcher's version is not DuMux's"
+        assert not ran.exists(), "asking must not start the launcher"
+
+    def test_dumux_may_be_named_by_a_path_object(self, tmp_path):
+        binary = self._script(tmp_path / "runsim_dumux_wo", "echo 3.10")
+        dumux = DuMux(executable=binary)
+
+        assert dumux.readiness() == (True, "")
+        assert dumux.is_available() is True
+        assert dumux.version() == "3.10"
+
+    def test_dumux_reports_the_version_of_the_application_it_would_run(
+        self, monkeypatch, tmp_path
+    ):
+        """The variable is read at each run, so the version has to follow it too."""
+        old = self._script(tmp_path / "old", "echo old")
+        new = self._script(tmp_path / "new", "echo new")
+        monkeypatch.setenv("RUNSIM_DUMUX_BIN", str(old))
+        dumux = make_simulator("dumux")
+        monkeypatch.setenv("RUNSIM_DUMUX_BIN", str(new))
+
+        assert dumux.version() == "new"
+
+    def test_dumux_that_cannot_start_is_refused_before_the_deck_is_staged(self, tmp_path):
+        deck = tmp_path / "deck" / "CASE.DATA"
+        deck.parent.mkdir()
+        deck.write_text("RUNSPEC\n")
+
+        result = DuMux(executable=str(tmp_path / "gone")).simulate(deck, tmp_path / "out")
+
+        assert result.ok is False
+        assert str(tmp_path / "gone") in result.message
+        assert not (tmp_path / "out").exists()
+
     def test_readiness_does_not_import_the_backend(self):
         """Asking must be cheap: `find_spec`, not an import.
 
@@ -223,7 +305,7 @@ class TestTheySayWhyTheyCannotRun:
             "print('darts' in sys.modules)"
         )
         done = subprocess.run(
-            ["python3", "-c", code],
+            [sys.executable, "-c", code],
             capture_output=True,
             text=True,
             timeout=180,

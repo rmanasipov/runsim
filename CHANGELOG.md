@@ -12,7 +12,8 @@ Changes since 0.1.0.
   and `runsim.simulators.dumux`. `from runsim import Simulator, OPMFlow, DuMux` still works.
 - `OPMFlow.run` starts Flow in the deck's own directory, so relative `INCLUDE` paths resolve against the deck.
 - DuMux needs the `adapters` extra and a compiled application, found through `RUNSIM_DUMUX_BIN` or `PATH`.
-  `DuMux.run` raises `FileNotFoundError` with the reason when there is none.
+  `DuMux.run` raises `FileNotFoundError` with the reason when there is none. An application that is named but cannot
+  be started is reported as not ready, and one behind a launcher (`podman run ...`) as available.
 - Development versions on `main` had two more distributions, `runsim-adapters` and `runsim-agent`, imported as
   `runsim_adapters` and `runsim_agent`. Neither was released. They are the subpackages `runsim.adapters` and
   `runsim.agent` now, and those four names are gone: install `runsim[adapters]`, `runsim[mcp]` or `runsim[agent]` and
