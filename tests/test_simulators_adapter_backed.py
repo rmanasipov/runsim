@@ -12,6 +12,7 @@ what is pinned here is that they say so *usefully* rather than failing obscurely
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -160,7 +161,7 @@ class TestTheySayWhyTheyCannotRun:
             "from runsim.adapters.opendarts.__main__ import main\n"
             f"raise SystemExit(main(['--deck', 'CASE.DATA', '--out', {str(tmp_path)!r}]))\n"
         )
-        done = subprocess.run(["python3", "-c", code], capture_output=True, text=True)
+        done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
 
         assert done.returncode == 1
         assert "pip install 'runsim[adapters]'" in done.stdout
@@ -304,7 +305,7 @@ class TestTheySayWhyTheyCannotRun:
             "print('darts' in sys.modules)"
         )
         done = subprocess.run(
-            ["python3", "-c", code],
+            [sys.executable, "-c", code],
             capture_output=True,
             text=True,
             timeout=180,
