@@ -22,7 +22,7 @@ from runsim.simulators.dumux import DuMux
 from runsim.simulators.jutuldarcy import JutulDarcy
 from runsim.simulators.opm import OPMFlow
 
-__version__ = "0.2.0.dev0"
+__version__ = "0.2.0"
 __all__ = [
     "Simulator",
     "OPMFlow",

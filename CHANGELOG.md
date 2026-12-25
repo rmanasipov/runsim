@@ -2,7 +2,7 @@
 
 Changes a user of runsim can see.
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-25)
 
 Changes since 0.1.0.
 
