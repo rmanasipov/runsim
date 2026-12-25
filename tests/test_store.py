@@ -229,3 +229,59 @@ class TestFormatGuard:
 
         with pytest.raises(ValueError, match="format 999"):
             store.load("run")
+
+
+class TestAStoredSummaryIsComplete:
+    """Region, group, block and other vectors used to be dropped without a word."""
+
+    KINDS = ("field", "wells", "groups", "regions", "blocks", "other")
+
+    @staticmethod
+    def _summary() -> SummaryData:
+        return SummaryData(
+            [1.0, 2.0],
+            {"FOPR": [1.0, 2.0]},
+            {"P1": {"WOPR": [3.0, 4.0]}, "A::B": {"WOPR": [5.0, 6.0]}},
+            source="opm-flow",
+            groups={"PLAT": {"GOPR": [7.0, 8.0]}},
+            regions={
+                "1": {"RGMDS": [9.0, 10.0], "RGKMO": [11.0, 12.0]},
+                "2": {"RGMDS": [13.0, 14.0]},
+            },
+            blocks={"1,2,3": {"BPR": [15.0, 16.0]}},
+            other={"1": {"AAQR": [17.0, 18.0]}},
+        )
+
+    def _assert_same(self, back: SummaryData) -> None:
+        want = self._summary()
+        assert back.days.tolist() == want.days.tolist()
+        assert back.source == want.source
+        for kind in self.KINDS:
+            np.testing.assert_equal(getattr(back, kind), getattr(want, kind), err_msg=kind)
+
+    def test_a_standalone_summary(self, tmp_path):
+        store = RunStore(tmp_path)
+        store.save_summary("scan", self._summary())
+        self._assert_same(store.load_summary("scan"))
+
+    def test_the_summary_of_an_evaluation(self, tmp_path, result, problem):
+        problem.history[0].summary = self._summary()
+        store = RunStore(tmp_path)
+        store.save("run", result, problem)
+        self._assert_same(store.load("run").summary(0))
+
+    def test_a_file_from_an_earlier_version_still_loads(self, tmp_path):
+        """It holds field and well vectors only, under ``f::`` and ``w::``."""
+        (tmp_path / "old").mkdir()
+        np.savez_compressed(
+            tmp_path / "old" / "summary.npz",
+            __source__=np.array(["opm-flow"]),
+            __days__=np.array([1.0, 2.0]),
+            **{"f::FOPR": np.array([1.0, 2.0]), "w::P1::WOPR": np.array([3.0, 4.0])},
+        )
+
+        back = RunStore(tmp_path).load_summary("old")
+
+        assert back.field["FOPR"].tolist() == [1.0, 2.0]
+        assert back.wells["P1"]["WOPR"].tolist() == [3.0, 4.0]
+        assert not (back.groups or back.regions or back.blocks or back.other)
