@@ -13,8 +13,9 @@ What is kept per run:
     One row per candidate the search tried: its controls, every objective it was
     scored on, whether it succeeded, and how long it took.
 ``summaries/NNNN.npz``
-    The field and well time series of each evaluation, so response curves can be
-    replotted without the simulator.
+    Every time series of each evaluation -- field, wells, groups, regions, blocks
+    and the rest -- so response curves can be replotted, and a run scored again,
+    without the simulator.
 
 Typical use::
 
@@ -456,30 +457,41 @@ def _coerce(row: dict[str, str]) -> dict[str, Any]:
     return out
 
 
+#: The npz prefix of each kind of named series, and the SummaryData attribute it belongs to.
+_NAMED_SERIES = {"w": "wells", "g": "groups", "r": "regions", "b": "blocks", "o": "other"}
+
+
 def _save_summary(path: Path, summary: SummaryData) -> None:
-    """A SummaryData as one npz. Well series are prefixed ``w::<well>::<key>``."""
+    """A SummaryData as one npz: field series are ``f::<key>``, a well's ``w::<well>::<key>``.
+
+    The other kinds follow the well's form under their own prefix, see ``_NAMED_SERIES``.
+    """
     arrays: dict[str, np.ndarray] = {"__days__": summary.days}
     for key, values in summary.field.items():
         arrays[f"f::{key}"] = values
-    for well, series in summary.wells.items():
-        for key, values in series.items():
-            arrays[f"w::{well}::{key}"] = values
+    for prefix, kind in _NAMED_SERIES.items():
+        for name, series in getattr(summary, kind).items():
+            for key, values in series.items():
+                arrays[f"{prefix}::{name}::{key}"] = values
     path.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(path, __source__=np.array([summary.source or ""]), **arrays)
 
 
 def _load_summary(path: Path) -> SummaryData:
+    """What :func:`_save_summary` wrote. Earlier files hold field and well series only."""
     with np.load(path, allow_pickle=False) as handle:
         days = handle["__days__"]
         source = str(handle["__source__"][0]) if "__source__" in handle else ""
         field: dict[str, np.ndarray] = {}
-        wells: dict[str, dict[str, np.ndarray]] = {}
-        for key in handle.files:
-            if key.startswith("__"):
-                continue
-            if key.startswith("f::"):
-                field[key[3:]] = handle[key]
-            elif key.startswith("w::"):
-                _, well, name = key.split("::", 2)
-                wells.setdefault(well, {})[name] = handle[key]
-    return SummaryData(days, field, wells, source=source)
+        named: dict[str, dict[str, dict[str, np.ndarray]]] = {
+            kind: {} for kind in _NAMED_SERIES.values()
+        }
+        for entry in handle.files:
+            prefix, _, rest = entry.partition("::")
+            if prefix == "f":
+                field[rest] = handle[entry]
+            elif prefix in _NAMED_SERIES:
+                # From the right: a keyword holds no "::", a name might.
+                name, _, key = rest.rpartition("::")
+                named[_NAMED_SERIES[prefix]].setdefault(name, {})[key] = handle[entry]
+    return SummaryData(days, field, source=source, **named)
