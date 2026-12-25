@@ -36,6 +36,9 @@ Changes since 0.1.0.
 - Cases: Egg, Brugge, Norne, Norne CO2, Sleipner, Johansen and SPE11-A.
 - Optimisation and history matching: a setup as plain data with validation, objective terms, several search backends,
   evaluation and wall-clock budgets, and checkpoints with resume.
+- `RunStore` keeps a finished search or a single run on disk, with every summary vector: field, well, group, region, block
+  and the rest. Development versions on `main` stored field and well vectors only; what such a file lacks cannot be
+  recovered, and it still loads.
 - Readers for summary, restart and GRDECL files, comparison and optimisation plots, 3-D grid rendering and optional
   experiment tracking with MLflow.
 - `runsim.sh` commands `egg`, `johansen`, `case`, `bench` and `optimize`.
