@@ -1,6 +1,6 @@
 [project]
 name = "runsim"
-version = "0.2.0.dev0"
+version = "0.2.0"
 description = "Unified interface for running reservoir simulators"
 readme = "README.md"
 license = "MIT"
